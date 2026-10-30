@@ -1,11 +1,679 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Document</title>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Vault - Square UI</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- FontAwesome Icons -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  <style>
+    body {
+      background-color: #0b0b0b;
+      color: #e5e7eb;
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
+    }
+    /* Custom Scrollbar */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #121212;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #262626;
+      border-radius: 3px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #404040;
+    }
+  </style>
 </head>
-<body>
-    <h1>hello</h1>
+<body class="flex h-screen overflow-hidden text-xs">
+
+  <!-- LEFT SIDEBAR -->
+  <aside class="w-64 border-r border-neutral-800 flex flex-col justify-between bg-neutral-950 p-4 shrink-0">
+    <div class="space-y-6">
+      <!-- Header / Logo -->
+      <div class="flex items-center justify-between">
+        <div class="flex items-center gap-2">
+          <div class="w-6 h-6 rounded border border-neutral-700 flex items-center justify-center text-xs font-bold bg-neutral-900">
+            <i class="fa-solid fa-cube text-neutral-300"></i>
+          </div>
+          <div>
+            <div class="font-semibold text-neutral-200">Vault - Square UI</div>
+            <div class="text-[10px] text-neutral-500">Premium Assets</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Action Button -->
+      <button class="w-full bg-white hover:bg-neutral-200 text-black font-semibold py-2 px-3 rounded-lg flex items-center justify-center gap-2 transition">
+        <i class="fa-solid fa-plus text-xs"></i>
+        <span>New Upload</span>
+      </button>
+
+      <!-- Workspace Menu -->
+      <div>
+        <div class="text-[10px] uppercase tracking-wider text-neutral-500 font-semibold mb-2">Workspace</div>
+        <nav class="space-y-1">
+          <a href="#" class="flex items-center gap-2 px-2 py-1.5 rounded-md text-neutral-400 hover:text-white hover:bg-neutral-900 transition">
+            <i class="fa-solid fa-table-cells-large w-4"></i> Dashboard
+          </a>
+          <a href="#" class="flex items-center gap-2 px-2 py-1.5 rounded-md bg-neutral-800 text-white font-medium">
+            <i class="fa-solid fa-hard-drive w-4"></i> Drive
+          </a>
+          <a href="#" class="flex items-center gap-2 px-2 py-1.5 rounded-md text-neutral-400 hover:text-white hover:bg-neutral-900 transition">
+            <i class="fa-solid fa-layer-group w-4"></i> Collections
+          </a>
+          <a href="#" class="flex items-center gap-2 px-2 py-1.5 rounded-md text-neutral-400 hover:text-white hover:bg-neutral-900 transition">
+            <i class="fa-solid fa-users w-4"></i> Team
+          </a>
+          <a href="#" class="flex items-center gap-2 px-2 py-1.5 rounded-md text-neutral-400 hover:text-white hover:bg-neutral-900 transition">
+            <i class="fa-solid fa-tag w-4"></i> Tags
+          </a>
+        </nav>
+      </div>
+
+      <!-- Library Menu -->
+      <div>
+        <div class="text-[10px] uppercase tracking-wider text-neutral-500 font-semibold mb-2">Library</div>
+        <nav class="space-y-1">
+          <a href="#" class="flex items-center gap-2 px-2 py-1.5 rounded-md text-neutral-400 hover:text-white hover:bg-neutral-900 transition">
+            <i class="fa-regular fa-star w-4"></i> Starred
+          </a>
+          <a href="#" class="flex items-center gap-2 px-2 py-1.5 rounded-md text-neutral-400 hover:text-white hover:bg-neutral-900 transition">
+            <i class="fa-regular fa-clock w-4"></i> Recent
+          </a>
+          <a href="#" class="flex items-center justify-between px-2 py-1.5 rounded-md text-neutral-400 hover:text-white hover:bg-neutral-900 transition">
+            <div class="flex items-center gap-2">
+              <i class="fa-regular fa-trash-can w-4"></i> Trash
+            </div>
+            <span class="text-[10px] text-neutral-500">2</span>
+          </a>
+        </nav>
+      </div>
+
+      <!-- Folders List -->
+      <div>
+        <div class="flex items-center justify-between text-neutral-500 mb-2 cursor-pointer">
+          <span class="text-[10px] uppercase tracking-wider font-semibold flex items-center gap-1">
+            <i class="fa-solid fa-chevron-down text-[8px]"></i> Folders
+          </span>
+        </div>
+        <div class="space-y-1 pl-2">
+          <a href="#" class="flex items-center justify-between py-1 text-neutral-400 hover:text-white">
+            <span>Design System</span> <span class="text-[10px] text-neutral-600">48</span>
+          </a>
+          <a href="#" class="flex items-center justify-between py-1 text-neutral-400 hover:text-white">
+            <span>Engineering</span> <span class="text-[10px] text-neutral-600">92</span>
+          </a>
+          <a href="#" class="flex items-center justify-between py-1 text-neutral-400 hover:text-white">
+            <span>Marketing</span> <span class="text-[10px] text-neutral-600">34</span>
+          </a>
+          <a href="#" class="flex items-center justify-between py-1 text-neutral-400 hover:text-white">
+            <span>Product</span> <span class="text-[10px] text-neutral-600">61</span>
+          </a>
+          <a href="#" class="flex items-center justify-between py-1 text-neutral-400 hover:text-white">
+            <span>Operations</span> <span class="text-[10px] text-neutral-600">27</span>
+          </a>
+        </div>
+      </div>
+    </div>
+
+    <!-- Storage Widget & Profile -->
+    <div class="space-y-4 pt-4 border-t border-neutral-900">
+      <div class="bg-neutral-900 border border-neutral-800 rounded-lg p-3">
+        <div class="flex justify-between items-center mb-1">
+          <span class="font-medium text-neutral-300">Storage</span>
+          <span class="text-neutral-500 text-[10px]">11.4 / 25 GB</span>
+        </div>
+        <div class="w-full bg-neutral-800 h-1.5 rounded-full overflow-hidden flex my-2">
+          <div class="bg-blue-500 h-full w-[25%]"></div>
+          <div class="bg-purple-500 h-full w-[15%]"></div>
+          <div class="bg-emerald-500 h-full w-[6%]"></div>
+        </div>
+        <div class="flex text-[9px] text-neutral-500 gap-2">
+          <span>Images</span> <span>Videos</span> <span>Documents</span> <span class="ml-auto font-bold text-neutral-400">46%</span>
+        </div>
+      </div>
+
+      <div class="flex items-center justify-between bg-neutral-900/50 p-2 rounded-lg border border-neutral-800">
+        <div class="flex items-center gap-2">
+          <div class="w-7 h-7 rounded-full bg-emerald-600 text-white font-semibold flex items-center justify-center">
+            LN
+          </div>
+          <div class="overflow-hidden">
+            <div class="font-medium text-neutral-200 truncate">Leonel Ngoya</div>
+            <div class="text-[10px] text-neutral-500 truncate">leonel@vault.io</div>
+          </div>
+        </div>
+        <i class="fa-solid fa-arrows-up-down text-neutral-500 text-xs cursor-pointer"></i>
+      </div>
+    </div>
+  </aside>
+
+  <!-- MAIN CONTAINER -->
+  <main class="flex-1 flex flex-col bg-black overflow-hidden">
+    
+    <!-- TOP NAVBAR -->
+    <header class="h-14 border-b border-neutral-800 flex items-center justify-between px-6 bg-neutral-950 shrink-0">
+      <div class="flex items-center gap-2">
+        <button class="text-neutral-400 hover:text-white"><i class="fa-solid fa-sidebar"></i></button>
+        <span class="font-semibold text-white flex items-center gap-2">
+          <i class="fa-solid fa-hard-drive text-neutral-400"></i> Drive
+        </span>
+      </div>
+
+      <div class="flex items-center gap-3">
+        <div class="relative">
+          <i class="fa-solid fa-magnifying-glass absolute left-3 top-2.5 text-neutral-500"></i>
+          <input type="text" placeholder="Search assets..." class="bg-neutral-900 border border-neutral-800 rounded-lg pl-9 pr-4 py-1.5 text-xs text-neutral-200 placeholder-neutral-500 focus:outline-none focus:border-neutral-700 w-64">
+        </div>
+        <div class="flex items-center border border-neutral-800 rounded-lg bg-neutral-900 p-1 text-neutral-400 gap-1">
+          <button class="p-1 hover:text-white"><i class="fa-solid fa-bars"></i></button>
+          <button class="p-1 text-white bg-neutral-800 rounded"><i class="fa-solid fa-border-all"></i></button>
+          <button class="p-1 hover:text-white"><i class="fa-solid fa-sliders"></i></button>
+        </div>
+        <button class="text-neutral-400 hover:text-white p-1.5"><i class="fa-solid fa-rotate-right"></i></button>
+        <button class="text-neutral-400 hover:text-white p-1.5"><i class="fa-solid fa-bell"></i></button>
+        <button class="bg-neutral-800 border border-neutral-700 hover:bg-neutral-700 text-white py-1 px-3 rounded-lg flex items-center gap-1.5">
+          <i class="fa-solid fa-upload"></i> Upload
+        </button>
+      </div>
+    </header>
+
+    <!-- CONTENT BODY -->
+    <div class="flex-1 flex overflow-hidden">
+      
+      <!-- MIDDLE VIEW (DRIVE FILES & FOLDERS) -->
+      <div class="flex-1 overflow-y-auto p-6 space-y-6">
+        
+        <!-- Category Progress Stats -->
+        <div class="grid grid-cols-5 gap-4">
+          <div class="bg-neutral-950 border border-neutral-800 rounded-xl p-3">
+            <div class="flex justify-between text-neutral-400 mb-2 text-[11px]">
+              <span>Images</span>
+              <span class="text-neutral-500">11%</span>
+            </div>
+            <div class="text-base font-bold text-white">2.8 GB</div>
+            <div class="w-full bg-neutral-800 h-1 rounded-full mt-2"><div class="bg-blue-500 h-full w-[11%]"></div></div>
+          </div>
+
+          <div class="bg-neutral-950 border border-neutral-800 rounded-xl p-3">
+            <div class="flex justify-between text-neutral-400 mb-2 text-[11px]">
+              <span>Videos</span>
+              <span class="text-neutral-500">18%</span>
+            </div>
+            <div class="text-base font-bold text-white">4.5 GB</div>
+            <div class="w-full bg-neutral-800 h-1 rounded-full mt-2"><div class="bg-purple-500 h-full w-[18%]"></div></div>
+          </div>
+
+          <div class="bg-neutral-950 border border-neutral-800 rounded-xl p-3">
+            <div class="flex justify-between text-neutral-400 mb-2 text-[11px]">
+              <span>Documents</span>
+              <span class="text-neutral-500">5%</span>
+            </div>
+            <div class="text-base font-bold text-white">1.2 GB</div>
+            <div class="w-full bg-neutral-800 h-1 rounded-full mt-2"><div class="bg-emerald-500 h-full w-[5%]"></div></div>
+          </div>
+
+          <div class="bg-neutral-950 border border-neutral-800 rounded-xl p-3">
+            <div class="flex justify-between text-neutral-400 mb-2 text-[11px]">
+              <span>Design</span>
+              <span class="text-neutral-500">8%</span>
+            </div>
+            <div class="text-base font-bold text-white">1.9 GB</div>
+            <div class="w-full bg-neutral-800 h-1 rounded-full mt-2"><div class="bg-amber-500 h-full w-[8%]"></div></div>
+          </div>
+
+          <div class="bg-neutral-950 border border-neutral-800 rounded-xl p-3">
+            <div class="flex justify-between text-neutral-400 mb-2 text-[11px]">
+              <span>Other</span>
+              <span class="text-neutral-500">4%</span>
+            </div>
+            <div class="text-base font-bold text-white">1 GB</div>
+            <div class="w-full bg-neutral-800 h-1 rounded-full mt-2"><div class="bg-pink-500 h-full w-[4%]"></div></div>
+          </div>
+        </div>
+
+        <!-- FOLDERS GRID -->
+        <div>
+          <div class="text-[10px] uppercase tracking-wider text-neutral-500 font-semibold mb-3">Folders</div>
+          <div class="grid grid-cols-5 gap-4">
+            
+            <div class="bg-neutral-950 border border-neutral-800 hover:border-neutral-700 rounded-xl p-3 flex flex-col justify-between h-24 cursor-pointer">
+              <div class="flex justify-between items-start">
+                <div class="w-7 h-7 rounded-lg bg-purple-950 text-purple-400 border border-purple-800 flex items-center justify-center">
+                  <i class="fa-solid fa-folder"></i>
+                </div>
+                <span class="text-[10px] text-neutral-500">2.4 GB</span>
+              </div>
+              <div>
+                <div class="font-semibold text-neutral-200">Design System</div>
+                <div class="text-[10px] text-neutral-500">48 files</div>
+              </div>
+            </div>
+
+            <div class="bg-neutral-950 border border-neutral-800 hover:border-neutral-700 rounded-xl p-3 flex flex-col justify-between h-24 cursor-pointer">
+              <div class="flex justify-between items-start">
+                <div class="w-7 h-7 rounded-lg bg-blue-950 text-blue-400 border border-blue-800 flex items-center justify-center">
+                  <i class="fa-solid fa-folder"></i>
+                </div>
+                <span class="text-[10px] text-neutral-500">1.1 GB</span>
+              </div>
+              <div>
+                <div class="font-semibold text-neutral-200">Engineering</div>
+                <div class="text-[10px] text-neutral-500">92 files</div>
+              </div>
+            </div>
+
+            <div class="bg-neutral-950 border border-neutral-800 hover:border-neutral-700 rounded-xl p-3 flex flex-col justify-between h-24 cursor-pointer">
+              <div class="flex justify-between items-start">
+                <div class="w-7 h-7 rounded-lg bg-pink-950 text-pink-400 border border-pink-800 flex items-center justify-center">
+                  <i class="fa-solid fa-folder"></i>
+                </div>
+                <span class="text-[10px] text-neutral-500">3.8 GB</span>
+              </div>
+              <div>
+                <div class="font-semibold text-neutral-200">Marketing</div>
+                <div class="text-[10px] text-neutral-500">34 files</div>
+              </div>
+            </div>
+
+            <div class="bg-neutral-950 border border-neutral-800 hover:border-neutral-700 rounded-xl p-3 flex flex-col justify-between h-24 cursor-pointer">
+              <div class="flex justify-between items-start">
+                <div class="w-7 h-7 rounded-lg bg-amber-950 text-amber-400 border border-amber-800 flex items-center justify-center">
+                  <i class="fa-solid fa-folder"></i>
+                </div>
+                <span class="text-[10px] text-neutral-500">978 MB</span>
+              </div>
+              <div>
+                <div class="font-semibold text-neutral-200">Product</div>
+                <div class="text-[10px] text-neutral-500">61 files</div>
+              </div>
+            </div>
+
+            <div class="bg-neutral-950 border border-neutral-800 hover:border-neutral-700 rounded-xl p-3 flex flex-col justify-between h-24 cursor-pointer">
+              <div class="flex justify-between items-start">
+                <div class="w-7 h-7 rounded-lg bg-emerald-950 text-emerald-400 border border-emerald-800 flex items-center justify-center">
+                  <i class="fa-solid fa-folder"></i>
+                </div>
+                <span class="text-[10px] text-neutral-500">512 MB</span>
+              </div>
+              <div>
+                <div class="font-semibold text-neutral-200">Operations</div>
+                <div class="text-[10px] text-neutral-500">27 files</div>
+              </div>
+            </div>
+
+          </div>
+        </div>
+
+        <!-- FILTER CHIPS & TOOLBAR -->
+        <div class="flex items-center justify-between">
+          <div class="flex items-center gap-2 overflow-x-auto py-1">
+            <button class="bg-white text-black font-semibold px-3 py-1 rounded-lg flex items-center gap-1.5">
+              <i class="fa-solid fa-border-all text-[10px]"></i> All
+            </button>
+            <button class="bg-neutral-900 border border-neutral-800 text-neutral-400 hover:text-white px-3 py-1 rounded-lg flex items-center gap-1.5">
+              <i class="fa-regular fa-image text-[10px]"></i> Images
+            </button>
+            <button class="bg-neutral-900 border border-neutral-800 text-neutral-400 hover:text-white px-3 py-1 rounded-lg flex items-center gap-1.5">
+              <i class="fa-solid fa-film text-[10px]"></i> Videos
+            </button>
+            <button class="bg-neutral-900 border border-neutral-800 text-neutral-400 hover:text-white px-3 py-1 rounded-lg flex items-center gap-1.5">
+              <i class="fa-regular fa-file-lines text-[10px]"></i> Docs
+            </button>
+            <button class="bg-neutral-900 border border-neutral-800 text-neutral-400 hover:text-white px-3 py-1 rounded-lg flex items-center gap-1.5">
+              <i class="fa-solid fa-pen-nib text-[10px]"></i> Design
+            </button>
+            <button class="bg-neutral-900 border border-neutral-800 text-neutral-400 hover:text-white px-3 py-1 rounded-lg flex items-center gap-1.5">
+              <i class="fa-solid fa-code text-[10px]"></i> Code
+            </button>
+            <button class="bg-neutral-900 border border-neutral-800 text-neutral-400 hover:text-white px-3 py-1 rounded-lg flex items-center gap-1.5">
+              <i class="fa-solid fa-table text-[10px]"></i> Sheets
+            </button>
+            <button class="bg-neutral-900 border border-neutral-800 text-neutral-400 hover:text-white px-3 py-1 rounded-lg flex items-center gap-1.5">
+              <i class="fa-solid fa-box-archive text-[10px]"></i> Archives
+            </button>
+            <button class="bg-neutral-900 border border-neutral-800 text-neutral-400 hover:text-white px-3 py-1 rounded-lg flex items-center gap-1.5">
+              <i class="fa-solid fa-music text-[10px]"></i> Audio
+            </button>
+          </div>
+
+          <div class="flex items-center gap-2">
+            <button class="bg-neutral-900 border border-neutral-800 text-neutral-300 hover:text-white px-3 py-1 rounded-lg flex items-center gap-1.5">
+              <i class="fa-solid fa-[#0b0b0b] fa-arrow-down-short-wide"></i> Date modified
+            </button>
+            <button class="bg-neutral-900 border border-neutral-800 text-neutral-300 hover:text-white px-3 py-1 rounded-lg flex items-center gap-1.5">
+              <i class="fa-solid fa-filter text-[10px]"></i> Filters
+            </button>
+          </div>
+        </div>
+
+        <!-- ALL FILES TABLE -->
+        <div>
+          <div class="flex justify-between items-center mb-3">
+            <div class="text-[10px] uppercase tracking-wider text-neutral-500 font-semibold">All Files</div>
+            <span class="text-[10px] text-neutral-500">23 items</span>
+          </div>
+
+          <div class="bg-neutral-950 border border-neutral-800 rounded-xl overflow-hidden">
+            <table class="w-full text-left border-collapse">
+              <thead>
+                <tr class="border-b border-neutral-800 text-neutral-500 text-[10px] uppercase">
+                  <th class="py-3 px-4 font-semibold">Name</th>
+                  <th class="py-3 px-4 font-semibold">Owner</th>
+                  <th class="py-3 px-4 font-semibold">Size</th>
+                  <th class="py-3 px-4 font-semibold">Modified</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-neutral-900">
+                
+                <!-- Row 1 -->
+                <tr class="hover:bg-neutral-900/50 cursor-pointer">
+                  <td class="py-3 px-4 flex items-center gap-3">
+                    <div class="w-8 h-8 rounded-lg bg-purple-950/60 border border-purple-800/50 text-purple-400 flex items-center justify-center shrink-0">
+                      <i class="fa-solid fa-film"></i>
+                    </div>
+                    <div>
+                      <div class="font-medium text-neutral-200">App Demo v2.mp4</div>
+                      <div class="flex gap-1 mt-0.5">
+                        <span class="bg-neutral-900 text-neutral-400 text-[9px] px-1.5 py-0.2 rounded border border-neutral-800">video</span>
+                        <span class="bg-neutral-900 text-neutral-400 text-[9px] px-1.5 py-0.2 rounded border border-neutral-800">product</span>
+                      </div>
+                    </div>
+                  </td>
+                  <td class="py-3 px-4 text-neutral-400">
+                    <div class="flex items-center gap-1.5">
+                      <div class="w-4 h-4 rounded-full bg-amber-500 text-[8px] text-black font-bold flex items-center justify-center">Y</div>
+                      <span>You</span>
+                    </div>
+                  </td>
+                  <td class="py-3 px-4 text-neutral-400">348 MB</td>
+                  <td class="py-3 px-4 text-neutral-400">Yesterday</td>
+                </tr>
+
+                <!-- Row 2 -->
+                <tr class="hover:bg-neutral-900/50 cursor-pointer">
+                  <td class="py-3 px-4 flex items-center gap-3">
+                    <div class="w-8 h-8 rounded-lg bg-emerald-950/60 border border-emerald-800/50 text-emerald-400 flex items-center justify-center shrink-0">
+                      <i class="fa-solid fa-code"></i>
+                    </div>
+                    <div>
+                      <div class="font-medium text-neutral-200">server.config.yml</div>
+                      <div class="flex gap-1 mt-0.5">
+                        <span class="bg-neutral-900 text-neutral-400 text-[9px] px-1.5 py-0.2 rounded border border-neutral-800">development</span>
+                      </div>
+                    </div>
+                  </td>
+                  <td class="py-3 px-4 text-neutral-400">
+                    <div class="flex items-center gap-1.5">
+                      <div class="w-4 h-4 rounded-full bg-cyan-500 text-[8px] text-black font-bold flex items-center justify-center">M</div>
+                      <span>Marcus</span>
+                    </div>
+                  </td>
+                  <td class="py-3 px-4 text-neutral-400">12 KB</td>
+                  <td class="py-3 px-4 text-neutral-400">Yesterday</td>
+                </tr>
+
+                <!-- Row 3 -->
+                <tr class="hover:bg-neutral-900/50 cursor-pointer">
+                  <td class="py-3 px-4 flex items-center gap-3">
+                    <div class="w-8 h-8 rounded-lg bg-blue-950/60 border border-blue-800/50 text-blue-400 flex items-center justify-center shrink-0">
+                      <i class="fa-regular fa-file-powerpoint"></i>
+                    </div>
+                    <div>
+                      <div class="font-medium text-neutral-200">Sprint Review.pptx</div>
+                      <div class="flex gap-1 mt-0.5">
+                        <span class="bg-neutral-900 text-neutral-400 text-[9px] px-1.5 py-0.2 rounded border border-neutral-800">product</span>
+                        <span class="bg-neutral-900 text-neutral-400 text-[9px] px-1.5 py-0.2 rounded border border-neutral-800">presentations</span>
+                      </div>
+                    </div>
+                  </td>
+                  <td class="py-3 px-4 text-neutral-400">
+                    <div class="flex items-center gap-1.5">
+                      <div class="w-4 h-4 rounded-full bg-purple-500 text-[8px] text-white font-bold flex items-center justify-center">P</div>
+                      <span>Priya</span>
+                    </div>
+                  </td>
+                  <td class="py-3 px-4 text-neutral-400">3.2 MB</td>
+                  <td class="py-3 px-4 text-neutral-400">Yesterday</td>
+                </tr>
+
+                <!-- Row 4 (Selected / Hero Banner) -->
+                <tr class="bg-neutral-900/80 cursor-pointer">
+                  <td class="py-3 px-4 flex items-center gap-3">
+                    <div class="w-8 h-8 rounded-lg bg-amber-950/60 border border-amber-800/50 text-amber-400 flex items-center justify-center shrink-0">
+                      <i class="fa-regular fa-image"></i>
+                    </div>
+                    <div>
+                      <div class="font-medium text-white">Hero Banner 2025.png</div>
+                      <div class="flex gap-1 mt-0.5">
+                        <span class="bg-neutral-900 text-neutral-400 text-[9px] px-1.5 py-0.2 rounded border border-neutral-800">marketing</span>
+                        <span class="bg-neutral-900 text-neutral-400 text-[9px] px-1.5 py-0.2 rounded border border-neutral-800">design</span>
+                      </div>
+                    </div>
+                  </td>
+                  <td class="py-3 px-4 text-neutral-400">
+                    <div class="flex items-center gap-1.5">
+                      <div class="w-4 h-4 rounded-full bg-blue-500 text-[8px] text-white font-bold flex items-center justify-center">S</div>
+                      <span>Sarah</span>
+                    </div>
+                  </td>
+                  <td class="py-3 px-4 text-neutral-400">4.2 MB</td>
+                  <td class="py-3 px-4 text-neutral-400">8 hours ago</td>
+                </tr>
+
+                <!-- Row 5 -->
+                <tr class="hover:bg-neutral-900/50 cursor-pointer">
+                  <td class="py-3 px-4 flex items-center gap-3">
+                    <div class="w-8 h-8 rounded-lg bg-emerald-950/60 border border-emerald-800/50 text-emerald-400 flex items-center justify-center shrink-0">
+                      <i class="fa-regular fa-file-code"></i>
+                    </div>
+                    <div>
+                      <div class="font-medium text-neutral-200">API Documentation.md</div>
+                      <div class="flex gap-1 mt-0.5">
+                        <span class="bg-neutral-900 text-neutral-400 text-[9px] px-1.5 py-0.2 rounded border border-neutral-800">development</span>
+                      </div>
+                    </div>
+                  </td>
+                  <td class="py-3 px-4 text-neutral-400">
+                    <div class="flex items-center gap-1.5">
+                      <div class="w-4 h-4 rounded-full bg-cyan-500 text-[8px] text-black font-bold flex items-center justify-center">M</div>
+                      <span>Marcus</span>
+                    </div>
+                  </td>
+                  <td class="py-3 px-4 text-neutral-400">67 KB</td>
+                  <td class="py-3 px-4 text-neutral-400">6 hours ago</td>
+                </tr>
+
+                <!-- Row 6 -->
+                <tr class="hover:bg-neutral-900/50 cursor-pointer">
+                  <td class="py-3 px-4 flex items-center gap-3">
+                    <div class="w-8 h-8 rounded-lg bg-amber-950/60 border border-amber-800/50 text-amber-400 flex items-center justify-center shrink-0">
+                      <i class="fa-regular fa-image"></i>
+                    </div>
+                    <div>
+                      <div class="font-medium text-neutral-200">Office Event.jpg</div>
+                      <div class="flex gap-1 mt-0.5">
+                        <span class="bg-neutral-900 text-neutral-400 text-[9px] px-1.5 py-0.2 rounded border border-neutral-800">photography</span>
+                      </div>
+                    </div>
+                  </td>
+                  <td class="py-3 px-4 text-neutral-400">
+                    <div class="flex items-center gap-1.5">
+                      <div class="w-4 h-4 rounded-full bg-pink-500 text-[8px] text-white font-bold flex items-center justify-center">A</div>
+                      <span>Aiko</span>
+                    </div>
+                  </td>
+                  <td class="py-3 px-4 text-neutral-400">8.1 MB</td>
+                  <td class="py-3 px-4 text-neutral-400">6 days ago</td>
+                </tr>
+
+                <!-- Row 7 -->
+                <tr class="hover:bg-neutral-900/50 cursor-pointer">
+                  <td class="py-3 px-4 flex items-center gap-3">
+                    <div class="w-8 h-8 rounded-lg bg-blue-950/60 border border-blue-800/50 text-blue-400 flex items-center justify-center shrink-0">
+                      <i class="fa-regular fa-file-pdf"></i>
+                    </div>
+                    <div>
+                      <div class="font-medium text-neutral-200">Brand Guidelines v3.pdf</div>
+                      <div class="flex gap-1 mt-0.5">
+                        <span class="bg-neutral-900 text-neutral-400 text-[9px] px-1.5 py-0.2 rounded border border-neutral-800">branding</span>
+                        <span class="bg-neutral-900 text-neutral-400 text-[9px] px-1.5 py-0.2 rounded border border-neutral-800">design</span>
+                      </div>
+                    </div>
+                  </td>
+                  <td class="py-3 px-4 text-neutral-400">
+                    <div class="flex items-center gap-1.5">
+                      <div class="w-4 h-4 rounded-full bg-blue-500 text-[8px] text-white font-bold flex items-center justify-center">S</div>
+                      <span>Sarah</span>
+                    </div>
+                  </td>
+                  <td class="py-3 px-4 text-neutral-400">12.1 MB</td>
+                  <td class="py-3 px-4 text-neutral-400">5 hours ago</td>
+                </tr>
+
+                <!-- Row 8 -->
+                <tr class="hover:bg-neutral-900/50 cursor-pointer">
+                  <td class="py-3 px-4 flex items-center gap-3">
+                    <div class="w-8 h-8 rounded-lg bg-orange-950/60 border border-orange-800/50 text-orange-400 flex items-center justify-center shrink-0">
+                      <i class="fa-solid fa-box-archive"></i>
+                    </div>
+                    <div>
+                      <div class="font-medium text-neutral-200">Icon Set Premium.zip</div>
+                      <div class="flex gap-1 mt-0.5">
+                        <span class="bg-neutral-900 text-neutral-400 text-[9px] px-1.5 py-0.2 rounded border border-neutral-800">design</span>
+                        <span class="bg-neutral-900 text-neutral-400 text-[9px] px-1.5 py-0.2 rounded border border-neutral-800">icons</span>
+                      </div>
+                    </div>
+                  </td>
+                  <td class="py-3 px-4 text-neutral-400">
+                    <div class="flex items-center gap-1.5">
+                      <div class="w-4 h-4 rounded-full bg-amber-500 text-[8px] text-black font-bold flex items-center justify-center">Y</div>
+                      <span>You</span>
+                    </div>
+                  </td>
+                  <td class="py-3 px-4 text-neutral-400">8.9 MB</td>
+                  <td class="py-3 px-4 text-neutral-400">5 days ago</td>
+                </tr>
+
+                <!-- Row 9 -->
+                <tr class="hover:bg-neutral-900/50 cursor-pointer">
+                  <td class="py-3 px-4 flex items-center gap-3">
+                    <div class="w-8 h-8 rounded-lg bg-pink-950/60 border border-pink-800/50 text-pink-400 flex items-center justify-center shrink-0">
+                      <i class="fa-solid fa-music"></i>
+                    </div>
+                    <div>
+                      <div class="font-medium text-neutral-200">Podcast Episode 12.mp3</div>
+                      <div class="flex gap-1 mt-0.5">
+                        <span class="bg-neutral-900 text-neutral-400 text-[9px] px-1.5 py-0.2 rounded border border-neutral-800">marketing</span>
+                      </div>
+                    </div>
+                  </td>
+                  <td class="py-3 px-4 text-neutral-400">
+                    <div class="flex items-center gap-1.5">
+                      <div class="w-4 h-4 rounded-full bg-blue-500 text-[8px] text-white font-bold flex items-center justify-center">S</div>
+                      <span>Sarah</span>
+                    </div>
+                  </td>
+                  <td class="py-3 px-4 text-neutral-400">48.2 MB</td>
+                  <td class="py-3 px-4 text-neutral-400">5 days ago</td>
+                </tr>
+
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+      </div>
+
+      <!-- RIGHT DETAILS PANEL -->
+      <aside class="w-72 border-l border-neutral-800 bg-neutral-950 p-4 flex flex-col justify-between shrink-0">
+        <div class="space-y-4">
+          <!-- Top Controls -->
+          <div class="flex items-center justify-between border-b border-neutral-900 pb-3">
+            <span class="font-semibold text-neutral-200">Details</span>
+            <button class="text-neutral-500 hover:text-white"><i class="fa-solid fa-xmark"></i></button>
+          </div>
+
+          <!-- Preview Box -->
+          <div class="bg-neutral-900/70 border border-neutral-800 rounded-xl p-8 flex flex-col items-center justify-center text-center">
+            <div class="w-16 h-16 rounded-xl bg-amber-950/80 border border-amber-700/50 text-amber-500 flex items-center justify-center mb-3">
+              <i class="fa-regular fa-image text-2xl"></i>
+            </div>
+            <div class="font-semibold text-white">Hero Banner 2025.png</div>
+            <div class="text-[10px] text-neutral-500 mt-1">Image · 4.2 MB</div>
+          </div>
+
+          <!-- Actions -->
+          <div class="grid grid-cols-2 gap-2">
+            <button class="bg-neutral-900 border border-neutral-800 hover:bg-neutral-800 text-neutral-200 py-1.5 rounded-lg flex items-center justify-center gap-1.5">
+              <i class="fa-regular fa-star text-[10px]"></i> Starred
+            </button>
+            <button class="bg-neutral-900 border border-neutral-800 hover:bg-neutral-800 text-neutral-200 py-1.5 rounded-lg flex items-center justify-center gap-1.5">
+              <i class="fa-solid fa-share-nodes text-[10px]"></i> Share
+            </button>
+            <button class="bg-neutral-900 border border-neutral-800 hover:bg-neutral-800 text-neutral-200 py-1.5 rounded-lg flex items-center justify-center gap-1.5">
+              <i class="fa-solid fa-download text-[10px]"></i> Download
+            </button>
+            <button class="bg-neutral-900 border border-neutral-800 hover:bg-neutral-800 text-neutral-200 py-1.5 rounded-lg flex items-center justify-center gap-1.5">
+              <i class="fa-regular fa-trash-can text-[10px]"></i> Delete
+            </button>
+          </div>
+
+          <!-- File Info -->
+          <div class="space-y-2 pt-2">
+            <div class="text-[10px] uppercase tracking-wider text-neutral-500 font-semibold">File Info</div>
+            <div class="space-y-1.5 text-neutral-300 text-[11px]">
+              <div class="flex justify-between">
+                <span class="text-neutral-500">Size</span>
+                <span class="font-medium">4.2 MB</span>
+              </div>
+              <div class="flex justify-between">
+                <span class="text-neutral-500">Modified</span>
+                <span class="font-medium">8 Hours Ago</span>
+              </div>
+              <div class="flex justify-between">
+                <span class="text-neutral-500">Created</span>
+                <span class="font-medium">Jan 14, 2025</span>
+              </div>
+              <div class="flex justify-between">
+                <span class="text-neutral-500">Type</span>
+                <span class="font-medium">Image</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Tags -->
+          <div class="space-y-2 pt-2">
+            <div class="text-[10px] uppercase tracking-wider text-neutral-500 font-semibold">Tags</div>
+            <div class="flex gap-1">
+              <span class="bg-neutral-900 border border-neutral-800 text-neutral-300 px-2 py-0.5 rounded text-[10px]">marketing</span>
+              <span class="bg-neutral-900 border border-neutral-800 text-neutral-300 px-2 py-0.5 rounded text-[10px]">design</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Owner -->
+        <div class="pt-4 border-t border-neutral-900">
+          <div class="text-[10px] uppercase tracking-wider text-neutral-500 font-semibold mb-2">Owner</div>
+          <div class="flex items-center gap-2">
+            <div class="w-6 h-6 rounded-full bg-blue-500 text-white font-bold flex items-center justify-center text-[10px]">S</div>
+            <div>
+              <div class="font-medium text-neutral-200">Sarah</div>
+              <div class="text-[9px] text-neutral-500">sarah@vault.io</div>
+            </div>
+          </div>
+        </div>
+      </aside>
+
+    </div>
+  </main>
+
 </body>
 </html>
