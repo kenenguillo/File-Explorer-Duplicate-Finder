@@ -1,5 +1,9 @@
 import os
-from backend.hashing import calculate_file_hash
+try:
+    from backend.hashing import calculate_file_hash
+except ModuleNotFoundError:
+    from hashing import calculate_file_hash
+
 
 def find_duplicates(directory_path):
     """
@@ -14,31 +18,20 @@ def find_duplicates(directory_path):
     """
     hashes_dict = {}
     
-    # Walk through all directories and files in the given path
     for root, dirs, files in os.walk(directory_path):
         for filename in files:
             file_path = os.path.join(root, filename)
             
-            # Calculate the hash for the current file
             file_hash = calculate_file_hash(file_path)
             
             if file_hash is None:
-                continue # Skip files that couldn't be read
+                continue
                 
-            # If the hash already exists, we found a duplicate!
             if file_hash in hashes_dict:
                 hashes_dict[file_hash].append(file_path)
             else:
                 hashes_dict[file_hash] = [file_path]
                 
-    # Filter the dictionary to keep ONLY hashes that have more than one file path (duplicates)
     duplicates = {h_val: paths for h_val, paths in hashes_dict.items() if len(paths) > 1}
     
     return duplicates
-
-if __name__ == "__main__":
-    # Quick test for duplicate finder
-    test_dir = "."
-    print(f"Scanning '{test_dir}' for duplicates...")
-    dups = find_duplicates(test_dir)
-    print(f"Scan complete. Found {len(dups)} sets of duplicate files.")
