@@ -1,4 +1,3 @@
-<<<<<<< HEAD
 import hashlib
 
 def calculate_file_hash(file_path, chunk_size=8192):
@@ -29,29 +28,3 @@ def calculate_file_hash(file_path, chunk_size=8192):
     except Exception as e:
         print(f"An unexpected error occurred while hashing '{file_path}': {e}")
         return None
-=======
-
-import hashlib
-
-
-def calculate_file_hash(file_path):
-    """Calculate the SHA-256 hash of a file."""
-    sha256 = hashlib.sha256()
-
-    try:
-        with open(file_path, "rb") as file:
-            for chunk in iter(lambda: file.read(4096), b""):
-                sha256.update(chunk)
-
-        return sha256.hexdigest()
-
-    except (OSError, PermissionError) as error:
-        print(f"Error reading {file_path}: {error}")
-        return None
-
-
-def calculate_content_hash(content):
-    """Calculate SHA-256 hash from bytes content."""
-    return hashlib.sha256(content).hexdigest()
-
->>>>>>> f0d12f6a89d454f76223d81a0f0cbe12904b80db
