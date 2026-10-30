@@ -22,33 +22,52 @@ def connect_db():
 
 
 def initialize_database():
-    """Create the required database tables."""
+    """Create or update the required database tables."""
 
     connection = connect_db()
     cursor = connection.cursor()
 
-    cursor.execute("""
-        CREATE TABLE IF NOT EXISTS files (
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
-            name TEXT NOT NULL,
-            path TEXT NOT NULL UNIQUE,
-            size INTEGER DEFAULT 0,
-            file_type TEXT,
-            date_scanned TIMESTAMP DEFAULT CURRENT_TIMESTAMP
-        )
-    """)
+    try:
+        # Files table
+        cursor.execute("""
+            CREATE TABLE IF NOT EXISTS files (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                name TEXT NOT NULL,
+                path TEXT NOT NULL UNIQUE,
+                size INTEGER DEFAULT 0,
+                file_type TEXT,
+                file_hash TEXT,
+                date_scanned TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+            )
+        """)
 
-    cursor.execute("""
-        CREATE TABLE IF NOT EXISTS folders (
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
-            name TEXT NOT NULL,
-            path TEXT NOT NULL UNIQUE,
-            parent_path TEXT
-        )
-    """)
+        # Folders table
+        cursor.execute("""
+            CREATE TABLE IF NOT EXISTS folders (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                name TEXT NOT NULL,
+                path TEXT NOT NULL UNIQUE,
+                parent_path TEXT
+            )
+        """)
 
-    connection.commit()
-    connection.close()
+        # Update older databases if file_hash column is missing
+        cursor.execute("PRAGMA table_info(files)")
+        columns = [row["name"] for row in cursor.fetchall()]
+
+        if "file_hash" not in columns:
+            cursor.execute(
+                "ALTER TABLE files ADD COLUMN file_hash TEXT"
+            )
+
+        connection.commit()
+
+    except sqlite3.Error:
+        connection.rollback()
+        raise
+
+    finally:
+        connection.close()
 
 
 def save_scan_results(scan_results):
@@ -77,18 +96,22 @@ def save_scan_results(scan_results):
         # Save files
         for file in scan_results["files"]:
             cursor.execute("""
-                INSERT INTO files (name, path, size, file_type)
-                VALUES (?, ?, ?, ?)
+                INSERT INTO files (
+                    name, path, size, file_type, file_hash
+                )
+                VALUES (?, ?, ?, ?, ?)
                 ON CONFLICT(path) DO UPDATE SET
                     name = excluded.name,
                     size = excluded.size,
                     file_type = excluded.file_type,
+                    file_hash = excluded.file_hash,
                     date_scanned = CURRENT_TIMESTAMP
             """, (
                 file["name"],
                 file["path"],
                 file["size"],
-                file["type"]
+                file["type"],
+                file.get("hash")
             ))
 
         connection.commit()
@@ -107,11 +130,11 @@ def get_all_files():
     connection = connect_db()
     cursor = connection.cursor()
 
-    cursor.execute("SELECT * FROM files ORDER BY name")
-    files = [dict(row) for row in cursor.fetchall()]
-
-    connection.close()
-    return files
+    try:
+        cursor.execute("SELECT * FROM files ORDER BY name")
+        return [dict(row) for row in cursor.fetchall()]
+    finally:
+        connection.close()
 
 
 def get_all_folders():
@@ -120,8 +143,46 @@ def get_all_folders():
     connection = connect_db()
     cursor = connection.cursor()
 
-    cursor.execute("SELECT * FROM folders ORDER BY name")
-    folders = [dict(row) for row in cursor.fetchall()]
+    try:
+        cursor.execute("SELECT * FROM folders ORDER BY name")
+        return [dict(row) for row in cursor.fetchall()]
+    finally:
+        connection.close()
 
-    connection.close()
-    return folders
+
+def get_duplicate_files():
+    """Retrieve files that share the same SHA-256 hash."""
+
+    connection = connect_db()
+    cursor = connection.cursor()
+
+    try:
+        cursor.execute("""
+            SELECT file_hash, COUNT(*) AS total_copies
+            FROM files
+            WHERE file_hash IS NOT NULL
+            GROUP BY file_hash
+            HAVING COUNT(*) > 1
+        """)
+
+        duplicate_groups = []
+
+        for group in cursor.fetchall():
+            cursor.execute("""
+                SELECT * FROM files
+                WHERE file_hash = ?
+                ORDER BY name
+            """, (group["file_hash"],))
+
+            duplicate_groups.append({
+                "hash": group["file_hash"],
+                "count": group["total_copies"],
+                "files": [
+                    dict(row) for row in cursor.fetchall()
+                ]
+            })
+
+        return duplicate_groups
+
+    finally:
+        connection.close()

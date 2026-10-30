@@ -1,13 +1,17 @@
 
 import os
+from backend.hashing import calculate_file_hash
+from backend.duplicate_finder import find_duplicates
 
+EXCLUDED_FOLDERS = {
+    ".git",
+    "__pycache__",
+    ".venv",
+    "venv",
+    "node_modules"
+}
 
 def scan_directory(directory_path):
-    """
-    Scans a directory and collects information
-    about all files and folders inside it.
-    """
-
     if not os.path.exists(directory_path):
         raise FileNotFoundError("The selected folder does not exist.")
 
@@ -18,6 +22,12 @@ def scan_directory(directory_path):
     folders = []
 
     for current_path, directory_names, file_names in os.walk(directory_path):
+
+        # Exclude unnecessary folders
+        directory_names[:] = [
+            folder for folder in directory_names
+            if folder not in EXCLUDED_FOLDERS
+        ]
 
         for folder_name in directory_names:
             folder_path = os.path.join(current_path, folder_name)
@@ -33,40 +43,50 @@ def scan_directory(directory_path):
             try:
                 file_size = os.path.getsize(file_path)
                 file_type = os.path.splitext(file_name)[1].lower()
+                file_hash = calculate_file_hash(file_path)
 
                 files.append({
                     "name": file_name,
                     "path": file_path,
                     "size": file_size,
-                    "type": file_type
+                    "type": file_type,
+                    "hash": file_hash
                 })
 
             except OSError:
-                # Skip files that cannot be accessed.
                 continue
+
+    duplicates = find_duplicates(files)
 
     return {
         "root": os.path.abspath(directory_path),
         "folders": folders,
         "files": files,
+        "duplicates": duplicates,
         "total_folders": len(folders),
-        "total_files": len(files)
+        "total_files": len(files),
+        "total_duplicate_groups": len(duplicates)
     }
 
 
 def display_scan_results(scan_results):
-    """Displays a summary of the directory scan."""
-
     print("\n===== FILE SCAN RESULTS =====")
     print("Root folder:", scan_results["root"])
     print("Total folders:", scan_results["total_folders"])
     print("Total files:", scan_results["total_files"])
+    print("Duplicate groups:", scan_results["total_duplicate_groups"])
 
-    print("\n===== FILES =====")
+    print("\n===== DUPLICATE FILES =====")
 
-    for file in scan_results["files"]:
-        print("Name:", file["name"])
-        print("Path:", file["path"])
-        print("Size:", file["size"], "bytes")
-        print("Type:", file["type"])
-        print("----------------------------")
+    if not scan_results["duplicates"]:
+        print("No duplicate files found.")
+        return
+
+    for group_number, group in enumerate(
+        scan_results["duplicates"], start=1
+    ):
+        print(f"\nDuplicate Group {group_number}")
+        print("Copies:", group["count"])
+
+        for file in group["files"]:
+            print("-", file["path"])
