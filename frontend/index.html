@@ -31,11 +31,14 @@
     }
   </style>
 </head>
-<body class="flex h-screen overflow-hidden text-xs">
+<body class="flex h-screen overflow-hidden text-xs relative">
+
+  <!-- MOBILE OVERLAY BACKDROP -->
+  <div id="mobile-overlay" onclick="toggleSidebar()" class="fixed inset-0 bg-black/60 z-40 hidden lg:hidden"></div>
 
   <!-- LEFT SIDEBAR -->
-  <aside class="w-64 border-r border-neutral-800 flex flex-col justify-between bg-neutral-950 p-4 shrink-0">
-    <div class="space-y-6">
+  <aside id="sidebar" class="fixed lg:static inset-y-0 left-0 z-50 w-64 border-r border-neutral-800 flex flex-col justify-between bg-neutral-950 p-4 shrink-0 -translate-x-full lg:translate-x-0 transition-transform duration-300 ease-in-out">
+    <div class="space-y-6 overflow-y-auto">
       <!-- Header / Logo -->
       <div class="flex items-center justify-between">
         <div class="flex items-center gap-2">
@@ -47,6 +50,9 @@
             <div class="text-[10px] text-neutral-500">Premium Assets</div>
           </div>
         </div>
+        <button onclick="toggleSidebar()" class="lg:hidden text-neutral-400 hover:text-white">
+          <i class="fa-solid fa-xmark text-base"></i>
+        </button>
       </div>
 
       <!-- Action Button -->
@@ -124,7 +130,7 @@
     </div>
 
     <!-- Storage Widget & Profile -->
-    <div class="space-y-4 pt-4 border-t border-neutral-900">
+    <div class="space-y-4 pt-4 border-t border-neutral-900 mt-auto">
       <div class="bg-neutral-900 border border-neutral-800 rounded-lg p-3">
         <div class="flex justify-between items-center mb-1">
           <span class="font-medium text-neutral-300">Storage</span>
@@ -136,15 +142,13 @@
           <div class="bg-emerald-500 h-full w-[6%]"></div>
         </div>
         <div class="flex text-[9px] text-neutral-500 gap-2">
-          <span>Images</span> <span>Videos</span> <span>Documents</span> <span class="ml-auto font-bold text-neutral-400">46%</span>
+          <span>Images</span> <span>Videos</span> <span>Docs</span> <span class="ml-auto font-bold text-neutral-400">46%</span>
         </div>
       </div>
 
       <div class="flex items-center justify-between bg-neutral-900/50 p-2 rounded-lg border border-neutral-800">
         <div class="flex items-center gap-2">
-          <div class="w-7 h-7 rounded-full bg-emerald-600 text-white font-semibold flex items-center justify-center">
-            LN
-          </div>
+          <div class="w-7 h-7 rounded-full bg-emerald-600 text-white font-semibold flex items-center justify-center">LN</div>
           <div class="overflow-hidden">
             <div class="font-medium text-neutral-200 truncate">Leonel Ngoya</div>
             <div class="text-[10px] text-neutral-500 truncate">leonel@vault.io</div>
@@ -156,31 +160,30 @@
   </aside>
 
   <!-- MAIN CONTAINER -->
-  <main class="flex-1 flex flex-col bg-black overflow-hidden">
+  <main class="flex-1 flex flex-col bg-black overflow-hidden w-full">
     
     <!-- TOP NAVBAR -->
-    <header class="h-14 border-b border-neutral-800 flex items-center justify-between px-6 bg-neutral-950 shrink-0">
-      <div class="flex items-center gap-2">
-        <button class="text-neutral-400 hover:text-white"><i class="fa-solid fa-sidebar"></i></button>
+    <header class="h-14 border-b border-neutral-800 flex items-center justify-between px-4 sm:px-6 bg-neutral-950 shrink-0">
+      <div class="flex items-center gap-3">
+        <button onclick="toggleSidebar()" class="text-neutral-400 hover:text-white lg:hidden">
+          <i class="fa-solid fa-bars text-base"></i>
+        </button>
         <span class="font-semibold text-white flex items-center gap-2">
           <i class="fa-solid fa-hard-drive text-neutral-400"></i> Drive
         </span>
       </div>
 
-      <div class="flex items-center gap-3">
-        <div class="relative">
+      <div class="flex items-center gap-2 sm:gap-3">
+        <div class="relative hidden sm:block">
           <i class="fa-solid fa-magnifying-glass absolute left-3 top-2.5 text-neutral-500"></i>
-          <input type="text" placeholder="Search assets..." class="bg-neutral-900 border border-neutral-800 rounded-lg pl-9 pr-4 py-1.5 text-xs text-neutral-200 placeholder-neutral-500 focus:outline-none focus:border-neutral-700 w-64">
+          <input type="text" placeholder="Search assets..." class="bg-neutral-900 border border-neutral-800 rounded-lg pl-9 pr-4 py-1.5 text-xs text-neutral-200 placeholder-neutral-500 focus:outline-none focus:border-neutral-700 w-40 md:w-64">
         </div>
-        <div class="flex items-center border border-neutral-800 rounded-lg bg-neutral-900 p-1 text-neutral-400 gap-1">
-          <button class="p-1 hover:text-white"><i class="fa-solid fa-bars"></i></button>
-          <button class="p-1 text-white bg-neutral-800 rounded"><i class="fa-solid fa-border-all"></i></button>
-          <button class="p-1 hover:text-white"><i class="fa-solid fa-sliders"></i></button>
-        </div>
-        <button class="text-neutral-400 hover:text-white p-1.5"><i class="fa-solid fa-rotate-right"></i></button>
-        <button class="text-neutral-400 hover:text-white p-1.5"><i class="fa-solid fa-bell"></i></button>
-        <button class="bg-neutral-800 border border-neutral-700 hover:bg-neutral-700 text-white py-1 px-3 rounded-lg flex items-center gap-1.5">
-          <i class="fa-solid fa-upload"></i> Upload
+        <button onclick="toggleDetails()" class="xl:hidden bg-neutral-900 border border-neutral-800 text-neutral-300 hover:text-white p-1.5 rounded-lg">
+          <i class="fa-solid fa-circle-info"></i>
+        </button>
+        <button class="bg-neutral-800 border border-neutral-700 hover:bg-neutral-700 text-white py-1.5 px-3 rounded-lg flex items-center gap-1.5">
+          <i class="fa-solid fa-upload"></i>
+          <span class="hidden sm:inline">Upload</span>
         </button>
       </div>
     </header>
@@ -189,14 +192,13 @@
     <div class="flex-1 flex overflow-hidden">
       
       <!-- MIDDLE VIEW (DRIVE FILES & FOLDERS) -->
-      <div class="flex-1 overflow-y-auto p-6 space-y-6">
+      <div class="flex-1 overflow-y-auto p-4 sm:p-6 space-y-6">
         
-        <!-- Category Progress Stats -->
-        <div class="grid grid-cols-5 gap-4">
+        <!-- Category Progress Stats Grid -->
+        <div class="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-5 gap-3 sm:gap-4">
           <div class="bg-neutral-950 border border-neutral-800 rounded-xl p-3">
             <div class="flex justify-between text-neutral-400 mb-2 text-[11px]">
-              <span>Images</span>
-              <span class="text-neutral-500">11%</span>
+              <span>Images</span> <span class="text-neutral-500">11%</span>
             </div>
             <div class="text-base font-bold text-white">2.8 GB</div>
             <div class="w-full bg-neutral-800 h-1 rounded-full mt-2"><div class="bg-blue-500 h-full w-[11%]"></div></div>
@@ -204,8 +206,7 @@
 
           <div class="bg-neutral-950 border border-neutral-800 rounded-xl p-3">
             <div class="flex justify-between text-neutral-400 mb-2 text-[11px]">
-              <span>Videos</span>
-              <span class="text-neutral-500">18%</span>
+              <span>Videos</span> <span class="text-neutral-500">18%</span>
             </div>
             <div class="text-base font-bold text-white">4.5 GB</div>
             <div class="w-full bg-neutral-800 h-1 rounded-full mt-2"><div class="bg-purple-500 h-full w-[18%]"></div></div>
@@ -213,8 +214,7 @@
 
           <div class="bg-neutral-950 border border-neutral-800 rounded-xl p-3">
             <div class="flex justify-between text-neutral-400 mb-2 text-[11px]">
-              <span>Documents</span>
-              <span class="text-neutral-500">5%</span>
+              <span>Documents</span> <span class="text-neutral-500">5%</span>
             </div>
             <div class="text-base font-bold text-white">1.2 GB</div>
             <div class="w-full bg-neutral-800 h-1 rounded-full mt-2"><div class="bg-emerald-500 h-full w-[5%]"></div></div>
@@ -222,17 +222,15 @@
 
           <div class="bg-neutral-950 border border-neutral-800 rounded-xl p-3">
             <div class="flex justify-between text-neutral-400 mb-2 text-[11px]">
-              <span>Design</span>
-              <span class="text-neutral-500">8%</span>
+              <span>Design</span> <span class="text-neutral-500">8%</span>
             </div>
             <div class="text-base font-bold text-white">1.9 GB</div>
             <div class="w-full bg-neutral-800 h-1 rounded-full mt-2"><div class="bg-amber-500 h-full w-[8%]"></div></div>
           </div>
 
-          <div class="bg-neutral-950 border border-neutral-800 rounded-xl p-3">
+          <div class="bg-neutral-950 border border-neutral-800 rounded-xl p-3 col-span-2 sm:col-span-1">
             <div class="flex justify-between text-neutral-400 mb-2 text-[11px]">
-              <span>Other</span>
-              <span class="text-neutral-500">4%</span>
+              <span>Other</span> <span class="text-neutral-500">4%</span>
             </div>
             <div class="text-base font-bold text-white">1 GB</div>
             <div class="w-full bg-neutral-800 h-1 rounded-full mt-2"><div class="bg-pink-500 h-full w-[4%]"></div></div>
@@ -242,7 +240,7 @@
         <!-- FOLDERS GRID -->
         <div>
           <div class="text-[10px] uppercase tracking-wider text-neutral-500 font-semibold mb-3">Folders</div>
-          <div class="grid grid-cols-5 gap-4">
+          <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 xl:grid-cols-5 gap-3 sm:gap-4">
             
             <div class="bg-neutral-950 border border-neutral-800 hover:border-neutral-700 rounded-xl p-3 flex flex-col justify-between h-24 cursor-pointer">
               <div class="flex justify-between items-start">
@@ -313,40 +311,31 @@
         </div>
 
         <!-- FILTER CHIPS & TOOLBAR -->
-        <div class="flex items-center justify-between">
-          <div class="flex items-center gap-2 overflow-x-auto py-1">
-            <button class="bg-white text-black font-semibold px-3 py-1 rounded-lg flex items-center gap-1.5">
+        <div class="flex flex-col sm:flex-row gap-3 sm:items-center justify-between">
+          <div class="flex items-center gap-2 overflow-x-auto pb-1 sm:pb-0 no-scrollbar">
+            <button class="bg-white text-black font-semibold px-3 py-1 rounded-lg flex items-center gap-1.5 shrink-0">
               <i class="fa-solid fa-border-all text-[10px]"></i> All
             </button>
-            <button class="bg-neutral-900 border border-neutral-800 text-neutral-400 hover:text-white px-3 py-1 rounded-lg flex items-center gap-1.5">
+            <button class="bg-neutral-900 border border-neutral-800 text-neutral-400 hover:text-white px-3 py-1 rounded-lg flex items-center gap-1.5 shrink-0">
               <i class="fa-regular fa-image text-[10px]"></i> Images
             </button>
-            <button class="bg-neutral-900 border border-neutral-800 text-neutral-400 hover:text-white px-3 py-1 rounded-lg flex items-center gap-1.5">
+            <button class="bg-neutral-900 border border-neutral-800 text-neutral-400 hover:text-white px-3 py-1 rounded-lg flex items-center gap-1.5 shrink-0">
               <i class="fa-solid fa-film text-[10px]"></i> Videos
             </button>
-            <button class="bg-neutral-900 border border-neutral-800 text-neutral-400 hover:text-white px-3 py-1 rounded-lg flex items-center gap-1.5">
+            <button class="bg-neutral-900 border border-neutral-800 text-neutral-400 hover:text-white px-3 py-1 rounded-lg flex items-center gap-1.5 shrink-0">
               <i class="fa-regular fa-file-lines text-[10px]"></i> Docs
             </button>
-            <button class="bg-neutral-900 border border-neutral-800 text-neutral-400 hover:text-white px-3 py-1 rounded-lg flex items-center gap-1.5">
+            <button class="bg-neutral-900 border border-neutral-800 text-neutral-400 hover:text-white px-3 py-1 rounded-lg flex items-center gap-1.5 shrink-0">
               <i class="fa-solid fa-pen-nib text-[10px]"></i> Design
             </button>
-            <button class="bg-neutral-900 border border-neutral-800 text-neutral-400 hover:text-white px-3 py-1 rounded-lg flex items-center gap-1.5">
+            <button class="bg-neutral-900 border border-neutral-800 text-neutral-400 hover:text-white px-3 py-1 rounded-lg flex items-center gap-1.5 shrink-0">
               <i class="fa-solid fa-code text-[10px]"></i> Code
-            </button>
-            <button class="bg-neutral-900 border border-neutral-800 text-neutral-400 hover:text-white px-3 py-1 rounded-lg flex items-center gap-1.5">
-              <i class="fa-solid fa-table text-[10px]"></i> Sheets
-            </button>
-            <button class="bg-neutral-900 border border-neutral-800 text-neutral-400 hover:text-white px-3 py-1 rounded-lg flex items-center gap-1.5">
-              <i class="fa-solid fa-box-archive text-[10px]"></i> Archives
-            </button>
-            <button class="bg-neutral-900 border border-neutral-800 text-neutral-400 hover:text-white px-3 py-1 rounded-lg flex items-center gap-1.5">
-              <i class="fa-solid fa-music text-[10px]"></i> Audio
             </button>
           </div>
 
-          <div class="flex items-center gap-2">
+          <div class="flex items-center gap-2 self-end sm:self-auto shrink-0">
             <button class="bg-neutral-900 border border-neutral-800 text-neutral-300 hover:text-white px-3 py-1 rounded-lg flex items-center gap-1.5">
-              <i class="fa-solid fa-[#0b0b0b] fa-arrow-down-short-wide"></i> Date modified
+              <i class="fa-solid fa-arrow-down-short-wide"></i> <span class="hidden sm:inline">Date modified</span>
             </button>
             <button class="bg-neutral-900 border border-neutral-800 text-neutral-300 hover:text-white px-3 py-1 rounded-lg flex items-center gap-1.5">
               <i class="fa-solid fa-filter text-[10px]"></i> Filters
@@ -361,8 +350,8 @@
             <span class="text-[10px] text-neutral-500">23 items</span>
           </div>
 
-          <div class="bg-neutral-950 border border-neutral-800 rounded-xl overflow-hidden">
-            <table class="w-full text-left border-collapse">
+          <div class="bg-neutral-950 border border-neutral-800 rounded-xl overflow-x-auto">
+            <table class="w-full text-left border-collapse min-w-[500px]">
               <thead>
                 <tr class="border-b border-neutral-800 text-neutral-500 text-[10px] uppercase">
                   <th class="py-3 px-4 font-semibold">Name</th>
@@ -379,11 +368,10 @@
                     <div class="w-8 h-8 rounded-lg bg-purple-950/60 border border-purple-800/50 text-purple-400 flex items-center justify-center shrink-0">
                       <i class="fa-solid fa-film"></i>
                     </div>
-                    <div>
-                      <div class="font-medium text-neutral-200">App Demo v2.mp4</div>
+                    <div class="truncate max-w-[150px] sm:max-w-none">
+                      <div class="font-medium text-neutral-200 truncate">App Demo v2.mp4</div>
                       <div class="flex gap-1 mt-0.5">
                         <span class="bg-neutral-900 text-neutral-400 text-[9px] px-1.5 py-0.2 rounded border border-neutral-800">video</span>
-                        <span class="bg-neutral-900 text-neutral-400 text-[9px] px-1.5 py-0.2 rounded border border-neutral-800">product</span>
                       </div>
                     </div>
                   </td>
@@ -397,64 +385,16 @@
                   <td class="py-3 px-4 text-neutral-400">Yesterday</td>
                 </tr>
 
-                <!-- Row 2 -->
-                <tr class="hover:bg-neutral-900/50 cursor-pointer">
-                  <td class="py-3 px-4 flex items-center gap-3">
-                    <div class="w-8 h-8 rounded-lg bg-emerald-950/60 border border-emerald-800/50 text-emerald-400 flex items-center justify-center shrink-0">
-                      <i class="fa-solid fa-code"></i>
-                    </div>
-                    <div>
-                      <div class="font-medium text-neutral-200">server.config.yml</div>
-                      <div class="flex gap-1 mt-0.5">
-                        <span class="bg-neutral-900 text-neutral-400 text-[9px] px-1.5 py-0.2 rounded border border-neutral-800">development</span>
-                      </div>
-                    </div>
-                  </td>
-                  <td class="py-3 px-4 text-neutral-400">
-                    <div class="flex items-center gap-1.5">
-                      <div class="w-4 h-4 rounded-full bg-cyan-500 text-[8px] text-black font-bold flex items-center justify-center">M</div>
-                      <span>Marcus</span>
-                    </div>
-                  </td>
-                  <td class="py-3 px-4 text-neutral-400">12 KB</td>
-                  <td class="py-3 px-4 text-neutral-400">Yesterday</td>
-                </tr>
-
-                <!-- Row 3 -->
-                <tr class="hover:bg-neutral-900/50 cursor-pointer">
-                  <td class="py-3 px-4 flex items-center gap-3">
-                    <div class="w-8 h-8 rounded-lg bg-blue-950/60 border border-blue-800/50 text-blue-400 flex items-center justify-center shrink-0">
-                      <i class="fa-regular fa-file-powerpoint"></i>
-                    </div>
-                    <div>
-                      <div class="font-medium text-neutral-200">Sprint Review.pptx</div>
-                      <div class="flex gap-1 mt-0.5">
-                        <span class="bg-neutral-900 text-neutral-400 text-[9px] px-1.5 py-0.2 rounded border border-neutral-800">product</span>
-                        <span class="bg-neutral-900 text-neutral-400 text-[9px] px-1.5 py-0.2 rounded border border-neutral-800">presentations</span>
-                      </div>
-                    </div>
-                  </td>
-                  <td class="py-3 px-4 text-neutral-400">
-                    <div class="flex items-center gap-1.5">
-                      <div class="w-4 h-4 rounded-full bg-purple-500 text-[8px] text-white font-bold flex items-center justify-center">P</div>
-                      <span>Priya</span>
-                    </div>
-                  </td>
-                  <td class="py-3 px-4 text-neutral-400">3.2 MB</td>
-                  <td class="py-3 px-4 text-neutral-400">Yesterday</td>
-                </tr>
-
-                <!-- Row 4 (Selected / Hero Banner) -->
+                <!-- Row 2 (Hero Banner) -->
                 <tr class="bg-neutral-900/80 cursor-pointer">
                   <td class="py-3 px-4 flex items-center gap-3">
                     <div class="w-8 h-8 rounded-lg bg-amber-950/60 border border-amber-800/50 text-amber-400 flex items-center justify-center shrink-0">
                       <i class="fa-regular fa-image"></i>
                     </div>
-                    <div>
-                      <div class="font-medium text-white">Hero Banner 2025.png</div>
+                    <div class="truncate max-w-[150px] sm:max-w-none">
+                      <div class="font-medium text-white truncate">Hero Banner 2025.png</div>
                       <div class="flex gap-1 mt-0.5">
                         <span class="bg-neutral-900 text-neutral-400 text-[9px] px-1.5 py-0.2 rounded border border-neutral-800">marketing</span>
-                        <span class="bg-neutral-900 text-neutral-400 text-[9px] px-1.5 py-0.2 rounded border border-neutral-800">design</span>
                       </div>
                     </div>
                   </td>
@@ -468,16 +408,16 @@
                   <td class="py-3 px-4 text-neutral-400">8 hours ago</td>
                 </tr>
 
-                <!-- Row 5 -->
+                <!-- Row 3 -->
                 <tr class="hover:bg-neutral-900/50 cursor-pointer">
                   <td class="py-3 px-4 flex items-center gap-3">
                     <div class="w-8 h-8 rounded-lg bg-emerald-950/60 border border-emerald-800/50 text-emerald-400 flex items-center justify-center shrink-0">
                       <i class="fa-regular fa-file-code"></i>
                     </div>
-                    <div>
-                      <div class="font-medium text-neutral-200">API Documentation.md</div>
+                    <div class="truncate max-w-[150px] sm:max-w-none">
+                      <div class="font-medium text-neutral-200 truncate">API Documentation.md</div>
                       <div class="flex gap-1 mt-0.5">
-                        <span class="bg-neutral-900 text-neutral-400 text-[9px] px-1.5 py-0.2 rounded border border-neutral-800">development</span>
+                        <span class="bg-neutral-900 text-neutral-400 text-[9px] px-1.5 py-0.2 rounded border border-neutral-800">docs</span>
                       </div>
                     </div>
                   </td>
@@ -491,100 +431,6 @@
                   <td class="py-3 px-4 text-neutral-400">6 hours ago</td>
                 </tr>
 
-                <!-- Row 6 -->
-                <tr class="hover:bg-neutral-900/50 cursor-pointer">
-                  <td class="py-3 px-4 flex items-center gap-3">
-                    <div class="w-8 h-8 rounded-lg bg-amber-950/60 border border-amber-800/50 text-amber-400 flex items-center justify-center shrink-0">
-                      <i class="fa-regular fa-image"></i>
-                    </div>
-                    <div>
-                      <div class="font-medium text-neutral-200">Office Event.jpg</div>
-                      <div class="flex gap-1 mt-0.5">
-                        <span class="bg-neutral-900 text-neutral-400 text-[9px] px-1.5 py-0.2 rounded border border-neutral-800">photography</span>
-                      </div>
-                    </div>
-                  </td>
-                  <td class="py-3 px-4 text-neutral-400">
-                    <div class="flex items-center gap-1.5">
-                      <div class="w-4 h-4 rounded-full bg-pink-500 text-[8px] text-white font-bold flex items-center justify-center">A</div>
-                      <span>Aiko</span>
-                    </div>
-                  </td>
-                  <td class="py-3 px-4 text-neutral-400">8.1 MB</td>
-                  <td class="py-3 px-4 text-neutral-400">6 days ago</td>
-                </tr>
-
-                <!-- Row 7 -->
-                <tr class="hover:bg-neutral-900/50 cursor-pointer">
-                  <td class="py-3 px-4 flex items-center gap-3">
-                    <div class="w-8 h-8 rounded-lg bg-blue-950/60 border border-blue-800/50 text-blue-400 flex items-center justify-center shrink-0">
-                      <i class="fa-regular fa-file-pdf"></i>
-                    </div>
-                    <div>
-                      <div class="font-medium text-neutral-200">Brand Guidelines v3.pdf</div>
-                      <div class="flex gap-1 mt-0.5">
-                        <span class="bg-neutral-900 text-neutral-400 text-[9px] px-1.5 py-0.2 rounded border border-neutral-800">branding</span>
-                        <span class="bg-neutral-900 text-neutral-400 text-[9px] px-1.5 py-0.2 rounded border border-neutral-800">design</span>
-                      </div>
-                    </div>
-                  </td>
-                  <td class="py-3 px-4 text-neutral-400">
-                    <div class="flex items-center gap-1.5">
-                      <div class="w-4 h-4 rounded-full bg-blue-500 text-[8px] text-white font-bold flex items-center justify-center">S</div>
-                      <span>Sarah</span>
-                    </div>
-                  </td>
-                  <td class="py-3 px-4 text-neutral-400">12.1 MB</td>
-                  <td class="py-3 px-4 text-neutral-400">5 hours ago</td>
-                </tr>
-
-                <!-- Row 8 -->
-                <tr class="hover:bg-neutral-900/50 cursor-pointer">
-                  <td class="py-3 px-4 flex items-center gap-3">
-                    <div class="w-8 h-8 rounded-lg bg-orange-950/60 border border-orange-800/50 text-orange-400 flex items-center justify-center shrink-0">
-                      <i class="fa-solid fa-box-archive"></i>
-                    </div>
-                    <div>
-                      <div class="font-medium text-neutral-200">Icon Set Premium.zip</div>
-                      <div class="flex gap-1 mt-0.5">
-                        <span class="bg-neutral-900 text-neutral-400 text-[9px] px-1.5 py-0.2 rounded border border-neutral-800">design</span>
-                        <span class="bg-neutral-900 text-neutral-400 text-[9px] px-1.5 py-0.2 rounded border border-neutral-800">icons</span>
-                      </div>
-                    </div>
-                  </td>
-                  <td class="py-3 px-4 text-neutral-400">
-                    <div class="flex items-center gap-1.5">
-                      <div class="w-4 h-4 rounded-full bg-amber-500 text-[8px] text-black font-bold flex items-center justify-center">Y</div>
-                      <span>You</span>
-                    </div>
-                  </td>
-                  <td class="py-3 px-4 text-neutral-400">8.9 MB</td>
-                  <td class="py-3 px-4 text-neutral-400">5 days ago</td>
-                </tr>
-
-                <!-- Row 9 -->
-                <tr class="hover:bg-neutral-900/50 cursor-pointer">
-                  <td class="py-3 px-4 flex items-center gap-3">
-                    <div class="w-8 h-8 rounded-lg bg-pink-950/60 border border-pink-800/50 text-pink-400 flex items-center justify-center shrink-0">
-                      <i class="fa-solid fa-music"></i>
-                    </div>
-                    <div>
-                      <div class="font-medium text-neutral-200">Podcast Episode 12.mp3</div>
-                      <div class="flex gap-1 mt-0.5">
-                        <span class="bg-neutral-900 text-neutral-400 text-[9px] px-1.5 py-0.2 rounded border border-neutral-800">marketing</span>
-                      </div>
-                    </div>
-                  </td>
-                  <td class="py-3 px-4 text-neutral-400">
-                    <div class="flex items-center gap-1.5">
-                      <div class="w-4 h-4 rounded-full bg-blue-500 text-[8px] text-white font-bold flex items-center justify-center">S</div>
-                      <span>Sarah</span>
-                    </div>
-                  </td>
-                  <td class="py-3 px-4 text-neutral-400">48.2 MB</td>
-                  <td class="py-3 px-4 text-neutral-400">5 days ago</td>
-                </tr>
-
               </tbody>
             </table>
           </div>
@@ -592,17 +438,19 @@
 
       </div>
 
-      <!-- RIGHT DETAILS PANEL -->
-      <aside class="w-72 border-l border-neutral-800 bg-neutral-950 p-4 flex flex-col justify-between shrink-0">
-        <div class="space-y-4">
+      <!-- RIGHT DETAILS PANEL (SLIDE-OVER ON MOBILE, FIXED ON DESKTOP) -->
+      <aside id="details-panel" class="fixed xl:static inset-y-0 right-0 z-50 w-72 border-l border-neutral-800 bg-neutral-950 p-4 flex flex-col justify-between shrink-0 translate-x-full xl:translate-x-0 transition-transform duration-300 ease-in-out">
+        <div class="space-y-4 overflow-y-auto">
           <!-- Top Controls -->
           <div class="flex items-center justify-between border-b border-neutral-900 pb-3">
             <span class="font-semibold text-neutral-200">Details</span>
-            <button class="text-neutral-500 hover:text-white"><i class="fa-solid fa-xmark"></i></button>
+            <button onclick="toggleDetails()" class="text-neutral-500 hover:text-white xl:hidden">
+              <i class="fa-solid fa-xmark text-base"></i>
+            </button>
           </div>
 
           <!-- Preview Box -->
-          <div class="bg-neutral-900/70 border border-neutral-800 rounded-xl p-8 flex flex-col items-center justify-center text-center">
+          <div class="bg-neutral-900/70 border border-neutral-800 rounded-xl p-6 flex flex-col items-center justify-center text-center">
             <div class="w-16 h-16 rounded-xl bg-amber-950/80 border border-amber-700/50 text-amber-500 flex items-center justify-center mb-3">
               <i class="fa-regular fa-image text-2xl"></i>
             </div>
@@ -630,22 +478,10 @@
           <div class="space-y-2 pt-2">
             <div class="text-[10px] uppercase tracking-wider text-neutral-500 font-semibold">File Info</div>
             <div class="space-y-1.5 text-neutral-300 text-[11px]">
-              <div class="flex justify-between">
-                <span class="text-neutral-500">Size</span>
-                <span class="font-medium">4.2 MB</span>
-              </div>
-              <div class="flex justify-between">
-                <span class="text-neutral-500">Modified</span>
-                <span class="font-medium">8 Hours Ago</span>
-              </div>
-              <div class="flex justify-between">
-                <span class="text-neutral-500">Created</span>
-                <span class="font-medium">Jan 14, 2025</span>
-              </div>
-              <div class="flex justify-between">
-                <span class="text-neutral-500">Type</span>
-                <span class="font-medium">Image</span>
-              </div>
+              <div class="flex justify-between"><span class="text-neutral-500">Size</span><span class="font-medium">4.2 MB</span></div>
+              <div class="flex justify-between"><span class="text-neutral-500">Modified</span><span class="font-medium">8 Hours Ago</span></div>
+              <div class="flex justify-between"><span class="text-neutral-500">Created</span><span class="font-medium">Jan 14, 2025</span></div>
+              <div class="flex justify-between"><span class="text-neutral-500">Type</span><span class="font-medium">Image</span></div>
             </div>
           </div>
 
@@ -660,7 +496,7 @@
         </div>
 
         <!-- Owner -->
-        <div class="pt-4 border-t border-neutral-900">
+        <div class="pt-4 border-t border-neutral-900 mt-auto">
           <div class="text-[10px] uppercase tracking-wider text-neutral-500 font-semibold mb-2">Owner</div>
           <div class="flex items-center gap-2">
             <div class="w-6 h-6 rounded-full bg-blue-500 text-white font-bold flex items-center justify-center text-[10px]">S</div>
@@ -675,5 +511,19 @@
     </div>
   </main>
 
+  <!-- TOGGLE SCRIPT -->
+  <script>
+    function toggleSidebar() {
+      const sidebar = document.getElementById('sidebar');
+      const overlay = document.getElementById('mobile-overlay');
+      sidebar.classList.toggle('-translate-x-full');
+      overlay.classList.toggle('hidden');
+    }
+
+    function toggleDetails() {
+      const details = document.getElementById('details-panel');
+      details.classList.toggle('translate-x-full');
+    }
+  </script>
 </body>
 </html>
