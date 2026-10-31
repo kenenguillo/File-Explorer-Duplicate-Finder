@@ -28,7 +28,6 @@ def initialize_database():
     cursor = connection.cursor()
 
     try:
-        # Files table
         cursor.execute("""
             CREATE TABLE IF NOT EXISTS files (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -41,7 +40,6 @@ def initialize_database():
             )
         """)
 
-        # Folders table
         cursor.execute("""
             CREATE TABLE IF NOT EXISTS folders (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -51,7 +49,7 @@ def initialize_database():
             )
         """)
 
-        # Update older databases if file_hash column is missing
+        # Support older databases
         cursor.execute("PRAGMA table_info(files)")
         columns = [row["name"] for row in cursor.fetchall()]
 
@@ -71,41 +69,39 @@ def initialize_database():
 
 
 def save_scan_results(scan_results):
-    """Save scanned files and folders into the database."""
+    """
+    Replace previous scan records with the latest scan results.
+    This project currently stores one active scan at a time.
+    """
 
     connection = connect_db()
     cursor = connection.cursor()
 
     try:
-        # Save folders
+        # Remove previous scan records to prevent stale duplicates
+        cursor.execute("DELETE FROM files")
+        cursor.execute("DELETE FROM folders")
+
+        # Save latest folders
         for folder in scan_results["folders"]:
             parent_path = os.path.dirname(folder["path"])
 
             cursor.execute("""
                 INSERT INTO folders (name, path, parent_path)
                 VALUES (?, ?, ?)
-                ON CONFLICT(path) DO UPDATE SET
-                    name = excluded.name,
-                    parent_path = excluded.parent_path
             """, (
                 folder["name"],
                 folder["path"],
                 parent_path
             ))
 
-        # Save files
+        # Save latest files
         for file in scan_results["files"]:
             cursor.execute("""
                 INSERT INTO files (
                     name, path, size, file_type, file_hash
                 )
                 VALUES (?, ?, ?, ?, ?)
-                ON CONFLICT(path) DO UPDATE SET
-                    name = excluded.name,
-                    size = excluded.size,
-                    file_type = excluded.file_type,
-                    file_hash = excluded.file_hash,
-                    date_scanned = CURRENT_TIMESTAMP
             """, (
                 file["name"],
                 file["path"],
@@ -133,6 +129,7 @@ def get_all_files():
     try:
         cursor.execute("SELECT * FROM files ORDER BY name")
         return [dict(row) for row in cursor.fetchall()]
+
     finally:
         connection.close()
 
@@ -146,6 +143,7 @@ def get_all_folders():
     try:
         cursor.execute("SELECT * FROM folders ORDER BY name")
         return [dict(row) for row in cursor.fetchall()]
+
     finally:
         connection.close()
 
@@ -161,6 +159,7 @@ def get_duplicate_files():
             SELECT file_hash, COUNT(*) AS total_copies
             FROM files
             WHERE file_hash IS NOT NULL
+              AND size > 0
             GROUP BY file_hash
             HAVING COUNT(*) > 1
         """)
@@ -171,6 +170,7 @@ def get_duplicate_files():
             cursor.execute("""
                 SELECT * FROM files
                 WHERE file_hash = ?
+                  AND size > 0
                 ORDER BY name
             """, (group["file_hash"],))
 

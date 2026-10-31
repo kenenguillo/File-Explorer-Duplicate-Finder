@@ -1,37 +1,61 @@
-import os
-try:
-    from backend.hashing import calculate_file_hash
-except ModuleNotFoundError:
-    from hashing import calculate_file_hash
+
+from collections import defaultdict
 
 
-def find_duplicates(directory_path):
+def find_duplicates(files):
     """
-    Scans a directory recursively to find duplicate files based on their SHA-256 hashes.
-    
-    Parameters:
-    - directory_path (str): The path of the folder to scan.
-    
-    Returns:
-    - dict: A dictionary where keys are SHA-256 hashes and values are lists of file paths 
-            that share that hash (only includes files that actually have duplicates).
+    Find duplicate files using their SHA-256 hashes.
+
+    Expected input:
+    [
+        {
+            "name": "file1.txt",
+            "path": "folder/file1.txt",
+            "size": 100,
+            "type": ".txt",
+            "hash": "sha256_hash"
+        }
+    ]
+
+    Returns a list of duplicate groups.
     """
-    hashes_dict = {}
-    
-    for root, dirs, files in os.walk(directory_path):
-        for filename in files:
-            file_path = os.path.join(root, filename)
-            
-            file_hash = calculate_file_hash(file_path)
-            
-            if file_hash is None:
-                continue
-                
-            if file_hash in hashes_dict:
-                hashes_dict[file_hash].append(file_path)
-            else:
-                hashes_dict[file_hash] = [file_path]
-                
-    duplicates = {h_val: paths for h_val, paths in hashes_dict.items() if len(paths) > 1}
-    
+
+    hash_groups = defaultdict(list)
+
+    for file_info in files:
+        file_hash = file_info.get("hash")
+
+        if file_hash is None:
+            continue
+
+        hash_groups[file_hash].append(file_info)
+
+    duplicates = []
+
+    for file_hash, grouped_files in hash_groups.items():
+        if len(grouped_files) > 1:
+            duplicates.append({
+                "hash": file_hash,
+                "files": grouped_files,
+                "count": len(grouped_files)
+            })
+
     return duplicates
+
+
+def display_duplicates(duplicates):
+    """Display duplicate groups in the terminal."""
+
+    if not duplicates:
+        print("No duplicate files found.")
+        return
+
+    print("\n===== DUPLICATE FILES =====")
+
+    for group_number, group in enumerate(duplicates, start=1):
+        print(f"\nDuplicate Group {group_number}")
+        print("SHA-256:", group["hash"])
+        print("Copies:", group["count"])
+
+        for file_info in group["files"]:
+            print("-", file_info["path"])

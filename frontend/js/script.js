@@ -1,0 +1,601 @@
+
+// ==========================================
+// FILE EXPLORER + DUPLICATE FINDER
+// Frontend JavaScript
+// ==========================================
+
+// LOCAL DEVELOPMENT API
+const API_URL = "http://127.0.0.1:5000/api";
+
+// Get HTML elements
+const scanButton = document.getElementById("scan-btn");
+const mainScanButton = document.getElementById("scan-btn-main");
+const directoryInput = document.getElementById("directory-path");
+const scanStatus = document.getElementById("scan-status");
+const searchInput = document.getElementById("search-input");
+
+const totalFilesElement = document.getElementById("total-files");
+const totalFoldersElement = document.getElementById("total-folders");
+const totalDuplicatesElement = document.getElementById("total-duplicates");
+const totalNodesElement = document.getElementById("total-nodes");
+
+const filesTable = document.getElementById("files-table-body");
+const foldersContainer = document.getElementById("folders-container");
+const duplicatesContainer = document.getElementById("duplicates-container");
+const treeContainer = document.getElementById("tree-container");
+const fileCountLabel = document.getElementById("file-count-label");
+
+// Storage Analyzer elements
+const totalStorageElement = document.getElementById("total-storage");
+const duplicateStorageElement = document.getElementById("duplicate-storage");
+const potentialSavingsElement = document.getElementById("potential-savings");
+const storageBar = document.getElementById("storage-bar");
+const storageSummary = document.getElementById("storage-summary");
+
+let scannedFiles = [];
+
+
+// ==========================================
+// HELPER FUNCTIONS
+// ==========================================
+
+// Format file sizes
+function formatFileSize(bytes) {
+    if (bytes === undefined || bytes === null || !Number.isFinite(Number(bytes))) {
+        return "Unknown";
+    }
+
+    bytes = Number(bytes);
+
+    if (bytes === 0) {
+        return "0 Bytes";
+    }
+
+    const units = ["Bytes", "KB", "MB", "GB", "TB"];
+    const index = Math.min(
+        Math.floor(Math.log(bytes) / Math.log(1024)),
+        units.length - 1
+    );
+
+    return (
+        (bytes / Math.pow(1024, index)).toFixed(2) +
+        " " +
+        units[index]
+    );
+}
+
+
+// Safely create text elements
+function createTextElement(tag, text, className = "") {
+    const element = document.createElement(tag);
+    element.textContent = text ?? "";
+    element.className = className;
+    return element;
+}
+
+
+// Accept either a direct array or an object containing an array
+function getArrayResponse(data, key) {
+    if (Array.isArray(data)) {
+        return data;
+    }
+
+    if (data && Array.isArray(data[key])) {
+        return data[key];
+    }
+
+    return [];
+}
+
+
+// Get file extension from backend data
+function getFileType(file) {
+    if (file.file_type) {
+        return file.file_type;
+    }
+
+    if (file.type) {
+        return file.type;
+    }
+
+    if (file.name && file.name.includes(".")) {
+        return "." + file.name.split(".").pop().toLowerCase();
+    }
+
+    return "No extension";
+}
+
+
+// ==========================================
+// STORAGE ANALYZER
+// ==========================================
+
+function calculateStorageStats(duplicates) {
+
+    // Calculate total size of all scanned files
+    const totalStorage = scannedFiles.reduce(
+        (total, file) => total + Number(file.size || 0),
+        0
+    );
+
+    let duplicateStorage = 0;
+    let potentialSavings = 0;
+
+    // Calculate duplicate storage and possible savings
+    duplicates.forEach(group => {
+        const files = group.files || [];
+
+        const groupSizes = files.map(file =>
+            Number(file.size || 0)
+        );
+
+        // Total size occupied by all duplicate copies
+        duplicateStorage += groupSizes.reduce(
+            (total, size) => total + size,
+            0
+        );
+
+        // Keep one copy; the remaining copies are recoverable
+        if (groupSizes.length > 1) {
+            potentialSavings += groupSizes
+                .slice(1)
+                .reduce((total, size) => total + size, 0);
+        }
+    });
+
+    // Update Storage Analyzer cards
+    totalStorageElement.textContent = formatFileSize(totalStorage);
+    duplicateStorageElement.textContent = formatFileSize(duplicateStorage);
+    potentialSavingsElement.textContent = formatFileSize(potentialSavings);
+
+    // Calculate recoverable storage percentage
+    const percentage = totalStorage > 0
+        ? (potentialSavings / totalStorage) * 100
+        : 0;
+
+    // Update progress bar
+    storageBar.style.width = percentage + "%";
+
+    // Update summary
+    if (totalStorage === 0) {
+        storageSummary.textContent = "No storage data available.";
+    } else {
+        storageSummary.textContent =
+            `${percentage.toFixed(2)}% of scanned storage could be recovered from duplicate files.`;
+    }
+}
+
+
+// ==========================================
+// SCAN FOLDER
+// ==========================================
+
+async function scanFolder() {
+    const directoryPath = directoryInput.value.trim();
+
+    if (!directoryPath) {
+        scanStatus.textContent = "Please enter a folder path first.";
+        scanStatus.className = "text-sm text-red-600 mt-3";
+        directoryInput.focus();
+        return;
+    }
+
+    scanButton.disabled = true;
+    mainScanButton.disabled = true;
+
+    scanButton.style.opacity = "0.6";
+    mainScanButton.style.opacity = "0.6";
+
+    scanStatus.textContent = "Scanning folder... Please wait.";
+    scanStatus.className = "text-sm text-blue-600 mt-3";
+
+    try {
+        const response = await fetch(`${API_URL}/scan`, {
+            method: "POST",
+            headers: {
+                "Content-Type": "application/json"
+            },
+            body: JSON.stringify({
+                directory_path: directoryPath
+            })
+        });
+
+        const result = await response.json();
+
+        if (!response.ok) {
+            throw new Error(
+                result.message ||
+                result.error ||
+                "Folder scan failed."
+            );
+        }
+
+        await loadDashboardData(result);
+
+        scanStatus.textContent = "Scan completed successfully!";
+        scanStatus.className = "text-sm text-green-600 mt-3";
+
+    } catch (error) {
+        console.error("Scan error:", error);
+
+        scanStatus.textContent = "Error: " + error.message;
+        scanStatus.className = "text-sm text-red-600 mt-3";
+
+        alert(
+            "Unable to scan folder.\n\n" +
+            error.message +
+            "\n\nMake sure your Flask server is running."
+        );
+
+    } finally {
+        scanButton.disabled = false;
+        mainScanButton.disabled = false;
+
+        scanButton.style.opacity = "1";
+        mainScanButton.style.opacity = "1";
+    }
+}
+
+
+// ==========================================
+// LOAD DASHBOARD DATA
+// ==========================================
+
+async function loadDashboardData(scanResult = {}) {
+    const [
+        filesResponse,
+        foldersResponse,
+        duplicatesResponse,
+        treeResponse
+    ] = await Promise.all([
+        fetch(`${API_URL}/files`),
+        fetch(`${API_URL}/folders`),
+        fetch(`${API_URL}/duplicates`),
+        fetch(`${API_URL}/tree`)
+    ]);
+
+    if (
+        !filesResponse.ok ||
+        !foldersResponse.ok ||
+        !duplicatesResponse.ok ||
+        !treeResponse.ok
+    ) {
+        throw new Error("Could not load all dashboard information.");
+    }
+
+    const filesData = await filesResponse.json();
+    const foldersData = await foldersResponse.json();
+    const duplicatesData = await duplicatesResponse.json();
+    const treeData = await treeResponse.json();
+
+    scannedFiles = getArrayResponse(filesData, "files");
+
+    const folders = getArrayResponse(foldersData, "folders");
+    const duplicates = getArrayResponse(duplicatesData, "duplicates");
+
+    // Update statistics
+    totalFilesElement.textContent =
+        scanResult.total_files ?? scannedFiles.length;
+
+    totalFoldersElement.textContent =
+        scanResult.total_folders ?? folders.length;
+
+    totalDuplicatesElement.textContent =
+        scanResult.total_duplicate_groups ?? duplicates.length;
+
+    totalNodesElement.textContent =
+        treeData.total_tree_nodes ??
+        scanResult.total_tree_nodes ??
+        0;
+
+    fileCountLabel.textContent = scannedFiles.length + " items";
+
+    // Update Storage Analyzer
+    calculateStorageStats(duplicates);
+
+    // Display dashboard sections
+    displayFiles(scannedFiles);
+    displayFolders(folders);
+    displayDuplicates(duplicates);
+
+    if (treeData.tree) {
+        displayTree(treeData.tree);
+    } else {
+        treeContainer.textContent = "No folder structure available.";
+    }
+}
+
+
+// ==========================================
+// DISPLAY FILES
+// ==========================================
+
+function displayFiles(files) {
+    filesTable.innerHTML = "";
+
+    if (!files || files.length === 0) {
+        const row = document.createElement("tr");
+
+        const cell = createTextElement(
+            "td",
+            "No files found.",
+            "text-center text-gray-400 py-10"
+        );
+
+        cell.colSpan = 4;
+        row.appendChild(cell);
+        filesTable.appendChild(row);
+
+        return;
+    }
+
+    files.forEach(file => {
+        const row = document.createElement("tr");
+        row.className = "file-row";
+
+        // File name
+        const nameCell = document.createElement("td");
+        nameCell.className = "px-5 py-4";
+
+        const nameWrapper = document.createElement("div");
+        nameWrapper.className = "flex items-center gap-3";
+
+        const icon = document.createElement("i");
+        icon.className = "fa-solid fa-file text-blue-500";
+
+        const name = createTextElement(
+            "span",
+            file.name,
+            "font-medium text-gray-800"
+        );
+
+        nameWrapper.append(icon, name);
+        nameCell.appendChild(nameWrapper);
+
+        // File type
+        const typeCell = createTextElement(
+            "td",
+            getFileType(file),
+            "px-5 py-4 text-gray-500"
+        );
+
+        // File size
+        const sizeCell = createTextElement(
+            "td",
+            formatFileSize(file.size),
+            "px-5 py-4 text-gray-500"
+        );
+
+        // File location
+        const locationCell = createTextElement(
+            "td",
+            file.path || "Unknown",
+            "px-5 py-4 text-gray-500 text-xs"
+        );
+
+        row.append(
+            nameCell,
+            typeCell,
+            sizeCell,
+            locationCell
+        );
+
+        filesTable.appendChild(row);
+    });
+}
+
+
+// ==========================================
+// DISPLAY FOLDERS
+// ==========================================
+
+function displayFolders(folders) {
+    foldersContainer.innerHTML = "";
+
+    if (!folders || folders.length === 0) {
+        foldersContainer.appendChild(
+            createTextElement(
+                "p",
+                "No folders found.",
+                "text-gray-400 text-sm"
+            )
+        );
+
+        return;
+    }
+
+    folders.forEach(folder => {
+        const card = document.createElement("div");
+
+        card.className =
+            "bg-white border border-gray-200 rounded-xl p-5 hover:border-blue-400 transition";
+
+        const icon = document.createElement("i");
+        icon.className =
+            "fa-solid fa-folder text-3xl text-blue-500 mb-3";
+
+        const name = createTextElement(
+            "h4",
+            folder.name,
+            "font-semibold text-gray-800"
+        );
+
+        const path = createTextElement(
+            "p",
+            folder.path,
+            "text-xs text-gray-400 mt-2 break-all"
+        );
+
+        card.append(icon, name, path);
+        foldersContainer.appendChild(card);
+    });
+}
+
+
+// ==========================================
+// DISPLAY DUPLICATE FILES
+// ==========================================
+
+function displayDuplicates(duplicates) {
+    duplicatesContainer.innerHTML = "";
+
+    if (!duplicates || duplicates.length === 0) {
+        const message = document.createElement("div");
+        message.className = "text-center text-gray-400 py-6";
+
+        const icon = document.createElement("i");
+        icon.className =
+            "fa-solid fa-shield-halved text-3xl mb-3";
+
+        const title = createTextElement(
+            "p",
+            "No duplicate files found."
+        );
+
+        message.append(icon, title);
+        duplicatesContainer.appendChild(message);
+
+        return;
+    }
+
+    duplicates.forEach((group, index) => {
+        const groupCard = document.createElement("div");
+
+        groupCard.className =
+            "border border-red-100 bg-red-50 rounded-lg p-4 mb-3";
+
+        const heading = createTextElement(
+            "h4",
+            `Duplicate Group ${index + 1} (${group.count} copies)`,
+            "font-semibold text-red-700 mb-2"
+        );
+
+        groupCard.appendChild(heading);
+
+        (group.files || []).forEach(file => {
+            const fileLine = document.createElement("div");
+
+            fileLine.className =
+                "flex items-start gap-2 text-sm text-gray-700 py-1";
+
+            const icon = document.createElement("i");
+            icon.className =
+                "fa-solid fa-file-circle-exclamation text-red-500 mt-1";
+
+            const fileName = createTextElement(
+                "span",
+                file.path || file.name,
+                "break-all"
+            );
+
+            fileLine.append(icon, fileName);
+            groupCard.appendChild(fileLine);
+        });
+
+        duplicatesContainer.appendChild(groupCard);
+    });
+}
+
+
+// ==========================================
+// DISPLAY N-ARY TREE
+// ==========================================
+
+function displayTree(root) {
+    treeContainer.innerHTML = "";
+
+    if (!root) {
+        treeContainer.textContent =
+            "No folder structure available.";
+        return;
+    }
+
+    const treeList = document.createElement("ul");
+    treeList.className = "pl-2";
+
+    function createTreeNode(node, parentList) {
+        const listItem = document.createElement("li");
+        listItem.className = "py-1";
+
+        const line = document.createElement("div");
+        line.className =
+            "flex items-center gap-2 text-sm text-gray-700";
+
+        const icon = document.createElement("i");
+
+        icon.className = node.is_file
+            ? "fa-solid fa-file text-gray-400"
+            : "fa-solid fa-folder text-blue-500";
+
+        const label = createTextElement(
+            "span",
+            node.name,
+            "break-all"
+        );
+
+        line.append(icon, label);
+        listItem.appendChild(line);
+        parentList.appendChild(listItem);
+
+        if (node.children && node.children.length > 0) {
+            const childList = document.createElement("ul");
+
+            childList.className =
+                "ml-5 pl-3 border-l border-gray-200";
+
+            node.children.forEach(child => {
+                createTreeNode(child, childList);
+            });
+
+            listItem.appendChild(childList);
+        }
+    }
+
+    createTreeNode(root, treeList);
+    treeContainer.appendChild(treeList);
+}
+
+
+// ==========================================
+// SEARCH FILES
+// ==========================================
+
+searchInput.addEventListener("input", function () {
+    const searchTerm = searchInput.value.toLowerCase().trim();
+
+    const filteredFiles = scannedFiles.filter(file => {
+        return (
+            (file.name || "").toLowerCase().includes(searchTerm) ||
+            (file.path || "").toLowerCase().includes(searchTerm) ||
+            getFileType(file).toLowerCase().includes(searchTerm)
+        );
+    });
+
+    displayFiles(filteredFiles);
+
+    fileCountLabel.textContent =
+        filteredFiles.length + " items";
+});
+
+
+// ==========================================
+// BUTTON EVENTS
+// ==========================================
+
+scanButton.addEventListener("click", scanFolder);
+mainScanButton.addEventListener("click", scanFolder);
+
+// Press Enter to start scanning
+directoryInput.addEventListener("keydown", function (event) {
+    if (event.key === "Enter") {
+        scanFolder();
+    }
+});
+
+
+// ==========================================
+// INITIAL MESSAGE
+// ==========================================
+
+console.log("File Explorer JavaScript loaded successfully.");
+console.log("Waiting for a folder scan...");
