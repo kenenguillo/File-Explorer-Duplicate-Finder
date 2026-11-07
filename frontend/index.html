@@ -148,8 +148,37 @@
                         class="border border-gray-300 rounded-lg pl-9 pr-4 py-2 text-sm w-64 focus:outline-none focus:border-blue-500">
                 </div>
 
-                <div class="w-9 h-9 rounded-full bg-blue-600 text-white flex items-center justify-center font-semibold">
-                    U
+                <!-- LOGGED-IN USER PROFILE -->
+                <div class="flex items-center gap-3">
+
+                    <div class="hidden sm:block text-right">
+                        <p id="user-name" class="text-sm font-semibold text-gray-800">
+                            Loading...
+                        </p>
+
+                        <p id="user-email" class="text-xs text-gray-500">
+                            Please wait
+                        </p>
+                    </div>
+
+                    <div
+                        id="user-avatar"
+                        title="Logged-in user"
+                        class="w-9 h-9 rounded-full bg-blue-600 text-white flex items-center justify-center font-semibold">
+                        U
+                    </div>
+
+                    <!-- LOGOUT BUTTON -->
+                    <button
+                        id="logout-btn"
+                        type="button"
+                        class="px-3 py-2 text-sm font-semibold text-red-600 border border-red-200 rounded-lg hover:bg-red-50 transition">
+
+                        <i class="fa-solid fa-right-from-bracket mr-1"></i>
+                        Logout
+
+                    </button>
+
                 </div>
 
             </div>
@@ -430,7 +459,95 @@
 
 
 <!-- JAVASCRIPT -->
-<script src="js/script.js"></script>
+<script src="/js/script.js"></script>
+
+
+<!-- LOAD USER PROFILE AND HANDLE LOGOUT -->
+<script>
+
+async function loadUserProfile() {
+    try {
+        const response = await fetch("/api/auth/me", {
+            credentials: "same-origin"
+        });
+
+        if (response.status === 401) {
+            window.location.href = "/login";
+            return;
+        }
+
+        if (!response.ok) {
+            throw new Error("Unable to retrieve account information.");
+        }
+
+        const result = await response.json();
+
+        if (result.success && result.user) {
+            const user = result.user;
+
+            document.getElementById("user-name").textContent =
+                user.name;
+
+            document.getElementById("user-email").textContent =
+                user.email;
+
+            document.getElementById("user-avatar").textContent =
+                user.name.charAt(0).toUpperCase();
+
+            document.getElementById("user-avatar").title =
+                user.name + " (" + user.email + ")";
+        }
+
+    } catch (error) {
+        console.error("Failed to load user profile:", error);
+    }
+}
+
+
+// LOGOUT FUNCTION
+document.getElementById("logout-btn").addEventListener("click", async function() {
+
+    const confirmLogout = confirm("Are you sure you want to log out?");
+
+    if (!confirmLogout) {
+        return;
+    }
+
+    const logoutButton = document.getElementById("logout-btn");
+
+    logoutButton.disabled = true;
+    logoutButton.textContent = "Logging out...";
+
+    try {
+        const response = await fetch("/api/auth/logout", {
+            method: "POST",
+            credentials: "same-origin"
+        });
+
+        const result = await response.json();
+
+        if (response.ok && result.success) {
+            window.location.href = "/login";
+        } else {
+            throw new Error(result.message || "Unable to log out.");
+        }
+
+    } catch (error) {
+        console.error("Logout error:", error);
+
+        alert("Unable to log out. Please try again.");
+
+        logoutButton.disabled = false;
+        logoutButton.innerHTML =
+            '<i class="fa-solid fa-right-from-bracket mr-1"></i> Logout';
+    }
+});
+
+
+// LOAD USER PROFILE
+loadUserProfile();
+
+</script>
 
 </body>
 </html>

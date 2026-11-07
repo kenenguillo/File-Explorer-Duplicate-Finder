@@ -1,6 +1,8 @@
 
 import sqlite3
 import os
+import hashlib
+from datetime import datetime, timedelta, timezone
 
 
 # Database file location
@@ -12,51 +14,173 @@ DATABASE_PATH = os.path.join(
 
 
 def connect_db():
-    """Connect to the SQLite database."""
+    """Connect to SQLite with foreign keys enabled."""
     os.makedirs(os.path.dirname(DATABASE_PATH), exist_ok=True)
 
     connection = sqlite3.connect(DATABASE_PATH)
     connection.row_factory = sqlite3.Row
+    connection.execute("PRAGMA foreign_keys = ON")
 
     return connection
 
 
 def initialize_database():
-    """Create or update the required database tables."""
+    """Create or update database tables."""
 
     connection = connect_db()
     cursor = connection.cursor()
 
     try:
         cursor.execute("""
-            CREATE TABLE IF NOT EXISTS files (
+            CREATE TABLE IF NOT EXISTS users (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
                 name TEXT NOT NULL,
-                path TEXT NOT NULL UNIQUE,
-                size INTEGER DEFAULT 0,
-                file_type TEXT,
-                file_hash TEXT,
-                date_scanned TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+                email TEXT NOT NULL UNIQUE COLLATE NOCASE,
+                password_hash TEXT NOT NULL,
+                created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+            )
+        """)
+
+        cursor.execute("PRAGMA table_info(files)")
+        file_columns = [row["name"] for row in cursor.fetchall()]
+
+        cursor.execute("PRAGMA table_info(folders)")
+        folder_columns = [row["name"] for row in cursor.fetchall()]
+
+        # Migrate files table if user_id is missing.
+        if file_columns and "user_id" not in file_columns:
+            cursor.execute("ALTER TABLE files RENAME TO files_old")
+
+            cursor.execute("""
+                CREATE TABLE files (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    user_id INTEGER,
+                    name TEXT NOT NULL,
+                    path TEXT NOT NULL,
+                    size INTEGER DEFAULT 0,
+                    file_type TEXT,
+                    file_hash TEXT,
+                    date_scanned TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                    UNIQUE(user_id, path),
+                    FOREIGN KEY (user_id) REFERENCES users(id)
+                        ON DELETE CASCADE
+                )
+            """)
+
+            old_columns = [
+                row["name"]
+                for row in cursor.execute(
+                    "PRAGMA table_info(files_old)"
+                ).fetchall()
+            ]
+
+            hash_column = (
+                "file_hash" if "file_hash" in old_columns else "NULL"
+            )
+
+            cursor.execute(f"""
+                INSERT INTO files (
+                    id, user_id, name, path, size,
+                    file_type, file_hash, date_scanned
+                )
+                SELECT
+                    id, NULL, name, path, size,
+                    file_type, {hash_column}, date_scanned
+                FROM files_old
+            """)
+
+            cursor.execute("DROP TABLE files_old")
+
+        elif not file_columns:
+            cursor.execute("""
+                CREATE TABLE files (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    user_id INTEGER,
+                    name TEXT NOT NULL,
+                    path TEXT NOT NULL,
+                    size INTEGER DEFAULT 0,
+                    file_type TEXT,
+                    file_hash TEXT,
+                    date_scanned TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                    UNIQUE(user_id, path),
+                    FOREIGN KEY (user_id) REFERENCES users(id)
+                        ON DELETE CASCADE
+                )
+            """)
+
+        # Migrate folders table if user_id is missing.
+        if folder_columns and "user_id" not in folder_columns:
+            cursor.execute("ALTER TABLE folders RENAME TO folders_old")
+
+            cursor.execute("""
+                CREATE TABLE folders (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    user_id INTEGER,
+                    name TEXT NOT NULL,
+                    path TEXT NOT NULL,
+                    parent_path TEXT,
+                    UNIQUE(user_id, path),
+                    FOREIGN KEY (user_id) REFERENCES users(id)
+                        ON DELETE CASCADE
+                )
+            """)
+
+            cursor.execute("""
+                INSERT INTO folders (
+                    id, user_id, name, path, parent_path
+                )
+                SELECT id, NULL, name, path, parent_path
+                FROM folders_old
+            """)
+
+            cursor.execute("DROP TABLE folders_old")
+
+        elif not folder_columns:
+            cursor.execute("""
+                CREATE TABLE folders (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    user_id INTEGER,
+                    name TEXT NOT NULL,
+                    path TEXT NOT NULL,
+                    parent_path TEXT,
+                    UNIQUE(user_id, path),
+                    FOREIGN KEY (user_id) REFERENCES users(id)
+                        ON DELETE CASCADE
+                )
+            """)
+
+        # Password reset tokens are stored as hashes, not plain tokens.
+        cursor.execute("""
+            CREATE TABLE IF NOT EXISTS password_reset_tokens (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                user_id INTEGER NOT NULL,
+                token_hash TEXT NOT NULL UNIQUE,
+                expires_at TEXT NOT NULL,
+                created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                FOREIGN KEY (user_id) REFERENCES users(id)
+                    ON DELETE CASCADE
             )
         """)
 
         cursor.execute("""
-            CREATE TABLE IF NOT EXISTS folders (
-                id INTEGER PRIMARY KEY AUTOINCREMENT,
-                name TEXT NOT NULL,
-                path TEXT NOT NULL UNIQUE,
-                parent_path TEXT
-            )
+            CREATE INDEX IF NOT EXISTS idx_files_user_id
+            ON files(user_id)
         """)
 
-        # Support older databases
-        cursor.execute("PRAGMA table_info(files)")
-        columns = [row["name"] for row in cursor.fetchall()]
+        cursor.execute("""
+            CREATE INDEX IF NOT EXISTS idx_folders_user_id
+            ON folders(user_id)
+        """)
 
-        if "file_hash" not in columns:
-            cursor.execute(
-                "ALTER TABLE files ADD COLUMN file_hash TEXT"
-            )
+        cursor.execute("""
+            CREATE INDEX IF NOT EXISTS idx_files_hash
+            ON files(user_id, file_hash)
+        """)
+
+        cursor.execute("""
+            CREATE INDEX IF NOT EXISTS idx_reset_token_hash
+            ON password_reset_tokens(token_hash)
+        """)
 
         connection.commit()
 
@@ -68,41 +192,239 @@ def initialize_database():
         connection.close()
 
 
-def save_scan_results(scan_results):
-    """
-    Replace previous scan records with the latest scan results.
-    This project currently stores one active scan at a time.
-    """
+# ==========================================
+# USER ACCOUNT FUNCTIONS
+# ==========================================
+
+def create_user(name, email, password_hash):
+    """Create a new user account."""
+
+    connection = connect_db()
+
+    try:
+        cursor = connection.cursor()
+
+        cursor.execute("""
+            INSERT INTO users (name, email, password_hash)
+            VALUES (?, ?, ?)
+        """, (name, email.strip().lower(), password_hash))
+
+        connection.commit()
+        return cursor.lastrowid
+
+    except sqlite3.IntegrityError:
+        connection.rollback()
+        return None
+
+    finally:
+        connection.close()
+
+
+def get_user_by_email(email):
+    """Find a user using their email address."""
+
+    connection = connect_db()
+
+    try:
+        cursor = connection.cursor()
+
+        cursor.execute("""
+            SELECT * FROM users
+            WHERE email = ?
+        """, (email.strip().lower(),))
+
+        row = cursor.fetchone()
+        return dict(row) if row else None
+
+    finally:
+        connection.close()
+
+
+def get_user_by_id(user_id):
+    """Find a user using their ID."""
+
+    connection = connect_db()
+
+    try:
+        cursor = connection.cursor()
+
+        cursor.execute("""
+            SELECT id, name, email, created_at
+            FROM users
+            WHERE id = ?
+        """, (user_id,))
+
+        row = cursor.fetchone()
+        return dict(row) if row else None
+
+    finally:
+        connection.close()
+
+
+def update_user_password(user_id, password_hash):
+    """Update a user's password and invalidate reset tokens."""
+
+    connection = connect_db()
+
+    try:
+        cursor = connection.cursor()
+
+        cursor.execute("""
+            UPDATE users
+            SET password_hash = ?
+            WHERE id = ?
+        """, (password_hash, user_id))
+
+        if cursor.rowcount == 0:
+            connection.rollback()
+            return False
+
+        cursor.execute("""
+            DELETE FROM password_reset_tokens
+            WHERE user_id = ?
+        """, (user_id,))
+
+        connection.commit()
+        return True
+
+    except sqlite3.Error:
+        connection.rollback()
+        raise
+
+    finally:
+        connection.close()
+
+
+# ==========================================
+# PASSWORD RESET FUNCTIONS
+# ==========================================
+
+def hash_reset_token(token):
+    """Hash a reset token before storing it."""
+
+    return hashlib.sha256(token.encode("utf-8")).hexdigest()
+
+
+def create_password_reset_token(user_id, token, expires_in_minutes=30):
+    """Store a hashed, expiring password reset token."""
+
+    token_hash = hash_reset_token(token)
+
+    expires_at = (
+        datetime.now(timezone.utc)
+        + timedelta(minutes=expires_in_minutes)
+    ).isoformat()
+
+    connection = connect_db()
+
+    try:
+        cursor = connection.cursor()
+
+        # Invalidate previous reset links for this user.
+        cursor.execute("""
+            DELETE FROM password_reset_tokens
+            WHERE user_id = ?
+        """, (user_id,))
+
+        cursor.execute("""
+            INSERT INTO password_reset_tokens (
+                user_id, token_hash, expires_at
+            )
+            VALUES (?, ?, ?)
+        """, (user_id, token_hash, expires_at))
+
+        connection.commit()
+        return True
+
+    except sqlite3.Error:
+        connection.rollback()
+        raise
+
+    finally:
+        connection.close()
+
+
+def get_valid_password_reset_token(token):
+    """Return the user ID if the token exists and has not expired."""
+
+    token_hash = hash_reset_token(token)
+    connection = connect_db()
+
+    try:
+        cursor = connection.cursor()
+
+        cursor.execute("""
+            SELECT user_id, expires_at
+            FROM password_reset_tokens
+            WHERE token_hash = ?
+        """, (token_hash,))
+
+        row = cursor.fetchone()
+
+        if not row:
+            return None
+
+        expires_at = datetime.fromisoformat(row["expires_at"])
+
+        if expires_at <= datetime.now(timezone.utc):
+            cursor.execute("""
+                DELETE FROM password_reset_tokens
+                WHERE token_hash = ?
+            """, (token_hash,))
+
+            connection.commit()
+            return None
+
+        return row["user_id"]
+
+    finally:
+        connection.close()
+
+
+# ==========================================
+# SCAN RESULT FUNCTIONS
+# ==========================================
+
+def save_scan_results(scan_results, user_id=None):
+    """Replace the selected user's previous scan records."""
 
     connection = connect_db()
     cursor = connection.cursor()
 
     try:
-        # Remove previous scan records to prevent stale duplicates
-        cursor.execute("DELETE FROM files")
-        cursor.execute("DELETE FROM folders")
+        cursor.execute(
+            "DELETE FROM files WHERE user_id IS ?",
+            (user_id,)
+        )
 
-        # Save latest folders
+        cursor.execute(
+            "DELETE FROM folders WHERE user_id IS ?",
+            (user_id,)
+        )
+
         for folder in scan_results["folders"]:
             parent_path = os.path.dirname(folder["path"])
 
             cursor.execute("""
-                INSERT INTO folders (name, path, parent_path)
-                VALUES (?, ?, ?)
+                INSERT INTO folders (
+                    user_id, name, path, parent_path
+                )
+                VALUES (?, ?, ?, ?)
             """, (
+                user_id,
                 folder["name"],
                 folder["path"],
                 parent_path
             ))
 
-        # Save latest files
         for file in scan_results["files"]:
             cursor.execute("""
                 INSERT INTO files (
-                    name, path, size, file_type, file_hash
+                    user_id, name, path, size, file_type, file_hash
                 )
-                VALUES (?, ?, ?, ?, ?)
+                VALUES (?, ?, ?, ?, ?, ?)
             """, (
+                user_id,
                 file["name"],
                 file["path"],
                 file["size"],
@@ -120,59 +442,74 @@ def save_scan_results(scan_results):
         connection.close()
 
 
-def get_all_files():
-    """Retrieve all saved files."""
+def get_all_files(user_id=None):
+    """Retrieve files belonging to the selected user."""
 
     connection = connect_db()
-    cursor = connection.cursor()
 
     try:
-        cursor.execute("SELECT * FROM files ORDER BY name")
+        cursor = connection.cursor()
+
+        cursor.execute("""
+            SELECT * FROM files
+            WHERE user_id IS ?
+            ORDER BY name
+        """, (user_id,))
+
         return [dict(row) for row in cursor.fetchall()]
 
     finally:
         connection.close()
 
 
-def get_all_folders():
-    """Retrieve all saved folders."""
+def get_all_folders(user_id=None):
+    """Retrieve folders belonging to the selected user."""
 
     connection = connect_db()
-    cursor = connection.cursor()
 
     try:
-        cursor.execute("SELECT * FROM folders ORDER BY name")
+        cursor = connection.cursor()
+
+        cursor.execute("""
+            SELECT * FROM folders
+            WHERE user_id IS ?
+            ORDER BY name
+        """, (user_id,))
+
         return [dict(row) for row in cursor.fetchall()]
 
     finally:
         connection.close()
 
 
-def get_duplicate_files():
-    """Retrieve files that share the same SHA-256 hash."""
+def get_duplicate_files(user_id=None):
+    """Retrieve duplicate files belonging to the selected user."""
 
     connection = connect_db()
-    cursor = connection.cursor()
 
     try:
+        cursor = connection.cursor()
+
         cursor.execute("""
             SELECT file_hash, COUNT(*) AS total_copies
             FROM files
-            WHERE file_hash IS NOT NULL
+            WHERE user_id IS ?
+              AND file_hash IS NOT NULL
               AND size > 0
             GROUP BY file_hash
             HAVING COUNT(*) > 1
-        """)
+        """, (user_id,))
 
         duplicate_groups = []
 
         for group in cursor.fetchall():
             cursor.execute("""
                 SELECT * FROM files
-                WHERE file_hash = ?
+                WHERE user_id IS ?
+                  AND file_hash = ?
                   AND size > 0
                 ORDER BY name
-            """, (group["file_hash"],))
+            """, (user_id, group["file_hash"]))
 
             duplicate_groups.append({
                 "hash": group["file_hash"],

@@ -1,31 +1,159 @@
 
 import os
+import re
+import sqlite3
+import secrets
+import smtplib
 
-from flask import Flask, request, jsonify, send_from_directory
-from flask_cors import CORS
+from datetime import timedelta
+from email.message import EmailMessage
+from functools import wraps
+
+from flask import (
+    Flask,
+    request,
+    jsonify,
+    send_from_directory,
+    session
+)
+
+from werkzeug.security import (
+    generate_password_hash,
+    check_password_hash
+)
 
 from backend.file_manager import scan_directory
+
 from backend.database import (
     initialize_database,
+    create_user,
+    get_user_by_email,
+    get_user_by_id,
     save_scan_results,
     get_all_files,
     get_all_folders,
-    get_duplicate_files
+    get_duplicate_files,
+    create_password_reset_token,
+    get_valid_password_reset_token,
+    update_user_password
 )
 
-# Project paths
+
+# ==========================================
+# PROJECT CONFIGURATION
+# ==========================================
+
 BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 FRONTEND_FOLDER = os.path.join(BASE_DIR, "frontend")
 
 app = Flask(__name__)
-CORS(app)
 
-# Store the latest folder tree in memory
-latest_tree = None
-latest_tree_nodes = 0
+app.secret_key = os.environ.get(
+    "SECRET_KEY",
+    "development-secret-key-change-before-deployment"
+)
 
-# Initialize database
+app.config["PERMANENT_SESSION_LIFETIME"] = timedelta(days=7)
+app.config["SESSION_COOKIE_HTTPONLY"] = True
+app.config["SESSION_COOKIE_SAMESITE"] = "Lax"
+app.config["SESSION_COOKIE_SECURE"] = (
+    os.environ.get("COOKIE_SECURE", "").lower() == "true"
+)
+
+# Store each user's latest tree separately.
+latest_trees = {}
+
+# Initialize database.
 initialize_database()
+
+
+# ==========================================
+# AUTHENTICATION HELPER FUNCTIONS
+# ==========================================
+
+def get_current_user():
+    user_id = session.get("user_id")
+
+    if not user_id:
+        return None
+
+    return get_user_by_id(user_id)
+
+
+def login_required(function):
+    @wraps(function)
+    def decorated_function(*args, **kwargs):
+        user = get_current_user()
+
+        if not user:
+            session.clear()
+            return jsonify({
+                "success": False,
+                "message": "Please log in to continue."
+            }), 401
+
+        return function(*args, **kwargs)
+
+    return decorated_function
+
+
+def public_user_data(user):
+    if not user:
+        return None
+
+    return {
+        "id": user["id"],
+        "name": user["name"],
+        "email": user["email"]
+    }
+
+
+def send_password_reset_email(email, reset_link):
+    """Send a password reset email using SMTP environment settings."""
+
+    smtp_host = os.environ.get("SMTP_HOST")
+    smtp_port = int(os.environ.get("SMTP_PORT", "587"))
+    smtp_username = os.environ.get("SMTP_USERNAME")
+    smtp_password = os.environ.get("SMTP_PASSWORD")
+    sender_email = os.environ.get("SMTP_FROM_EMAIL")
+    use_tls = os.environ.get("SMTP_USE_TLS", "true").lower() == "true"
+
+    if not all([smtp_host, smtp_username, smtp_password, sender_email]):
+        app.logger.error(
+            "Password reset email is not configured. "
+            "Set SMTP_HOST, SMTP_USERNAME, SMTP_PASSWORD, "
+            "and SMTP_FROM_EMAIL."
+        )
+        return False
+
+    message = EmailMessage()
+    message["Subject"] = "Reset Your File Explorer Password"
+    message["From"] = sender_email
+    message["To"] = email
+
+    message.set_content(
+        "Hello,\n\n"
+        "We received a request to reset your File Explorer password.\n\n"
+        "Use the link below to choose a new password:\n"
+        f"{reset_link}\n\n"
+        "This link expires in 30 minutes and can only be used once.\n"
+        "If you did not request a password reset, you can ignore this email.\n\n"
+        "File Explorer Team"
+    )
+
+    if use_tls:
+        with smtplib.SMTP(smtp_host, smtp_port, timeout=20) as server:
+            server.starttls()
+            server.login(smtp_username, smtp_password)
+            server.send_message(message)
+    else:
+        with smtplib.SMTP_SSL(
+            smtp_host, smtp_port, timeout=20
+        ) as server:
+            server.login(smtp_username, smtp_password)
+            server.send_message(message)
+
+    return True
 
 
 # ==========================================
@@ -34,7 +162,42 @@ initialize_database()
 
 @app.route("/")
 def home():
+    if not get_current_user():
+        return send_from_directory(FRONTEND_FOLDER, "login.html")
+
     return send_from_directory(FRONTEND_FOLDER, "index.html")
+
+
+@app.route("/login")
+def login_page():
+    if get_current_user():
+        return send_from_directory(FRONTEND_FOLDER, "index.html")
+
+    return send_from_directory(FRONTEND_FOLDER, "login.html")
+
+
+@app.route("/signup")
+def signup_page():
+    if get_current_user():
+        return send_from_directory(FRONTEND_FOLDER, "index.html")
+
+    return send_from_directory(FRONTEND_FOLDER, "signup.html")
+
+
+@app.route("/forgot-password")
+def forgot_password_page():
+    if get_current_user():
+        return send_from_directory(FRONTEND_FOLDER, "index.html")
+
+    return send_from_directory(FRONTEND_FOLDER, "forgot_password.html")
+
+
+@app.route("/reset-password")
+def reset_password_page():
+    if get_current_user():
+        return send_from_directory(FRONTEND_FOLDER, "index.html")
+
+    return send_from_directory(FRONTEND_FOLDER, "reset_password.html")
 
 
 @app.route("/js/<path:filename>")
@@ -54,12 +217,272 @@ def css_files(filename):
 
 
 # ==========================================
-# API ROUTES
+# AUTHENTICATION API
+# ==========================================
+
+@app.route("/api/auth/signup", methods=["POST"])
+def signup():
+    data = request.get_json(silent=True) or {}
+
+    name = str(data.get("name", "")).strip()
+    email = str(data.get("email", "")).strip().lower()
+    password = data.get("password", "")
+
+    if not isinstance(password, str):
+        return jsonify({
+            "success": False,
+            "message": "Invalid password."
+        }), 400
+
+    if len(name) < 2 or len(name) > 80:
+        return jsonify({
+            "success": False,
+            "message": "Name must be between 2 and 80 characters."
+        }), 400
+
+    if len(email) > 254 or not re.fullmatch(
+        r"[^@\s]+@[^@\s]+\.[^@\s]+",
+        email
+    ):
+        return jsonify({
+            "success": False,
+            "message": "Please enter a valid email address."
+        }), 400
+
+    if len(password) < 8:
+        return jsonify({
+            "success": False,
+            "message": "Password must contain at least 8 characters."
+        }), 400
+
+    try:
+        password_hash = generate_password_hash(password)
+
+        user_id = create_user(name, email, password_hash)
+
+        if not user_id:
+            return jsonify({
+                "success": False,
+                "message": "An account with this email already exists."
+            }), 409
+
+        user = get_user_by_id(user_id)
+
+        session.clear()
+        session.permanent = True
+        session["user_id"] = user["id"]
+
+        return jsonify({
+            "success": True,
+            "message": "Account created successfully.",
+            "user": public_user_data(user)
+        }), 201
+
+    except sqlite3.IntegrityError:
+        return jsonify({
+            "success": False,
+            "message": "An account with this email already exists."
+        }), 409
+
+    except Exception:
+        app.logger.exception("Signup error")
+
+        return jsonify({
+            "success": False,
+            "message": "Something went wrong while creating your account."
+        }), 500
+
+
+@app.route("/api/auth/login", methods=["POST"])
+def login():
+    data = request.get_json(silent=True) or {}
+
+    email = str(data.get("email", "")).strip().lower()
+    password = data.get("password", "")
+
+    if not email or not isinstance(password, str) or not password:
+        return jsonify({
+            "success": False,
+            "message": "Please enter your email and password."
+        }), 400
+
+    user = get_user_by_email(email)
+
+    if not user or not check_password_hash(
+        user["password_hash"],
+        password
+    ):
+        return jsonify({
+            "success": False,
+            "message": "Incorrect email or password."
+        }), 401
+
+    session.clear()
+    session.permanent = True
+    session["user_id"] = user["id"]
+
+    return jsonify({
+        "success": True,
+        "message": "Login successful.",
+        "user": public_user_data(user)
+    })
+
+
+@app.route("/api/auth/logout", methods=["POST"])
+def logout():
+    session.clear()
+
+    return jsonify({
+        "success": True,
+        "message": "Logged out successfully."
+    })
+
+
+@app.route("/api/auth/me", methods=["GET"])
+@login_required
+def current_user():
+    user = get_current_user()
+
+    return jsonify({
+        "success": True,
+        "user": public_user_data(user)
+    })
+
+
+# ==========================================
+# FORGOT PASSWORD API
+# ==========================================
+
+@app.route("/api/auth/forgot-password", methods=["POST"])
+def forgot_password():
+    data = request.get_json(silent=True) or {}
+    email = str(data.get("email", "")).strip().lower()
+
+    if not email or len(email) > 254:
+        return jsonify({
+            "success": False,
+            "message": "Please enter a valid email address."
+        }), 400
+
+    generic_message = (
+        "If an account with that email exists, "
+        "a password reset link will be sent."
+    )
+
+    user = get_user_by_email(email)
+
+    # Always return the same response whether the account exists or not.
+    if not user:
+        return jsonify({
+            "success": True,
+            "message": generic_message
+        })
+
+    try:
+        token = secrets.token_urlsafe(32)
+
+        create_password_reset_token(
+            user["id"],
+            token,
+            expires_in_minutes=30
+        )
+
+        base_url = os.environ.get(
+            "APP_BASE_URL",
+            request.host_url.rstrip("/")
+        ).rstrip("/")
+
+        reset_link = (
+            f"{base_url}/reset-password?token={token}"
+        )
+
+        email_sent = send_password_reset_email(
+            user["email"],
+            reset_link
+        )
+
+        if not email_sent:
+            app.logger.error(
+                "Password reset email could not be sent because "
+                "SMTP is not configured."
+            )
+
+    except Exception:
+        app.logger.exception("Password reset request error")
+
+    return jsonify({
+        "success": True,
+        "message": generic_message
+    })
+
+
+# ==========================================
+# RESET PASSWORD API
+# ==========================================
+
+@app.route("/api/auth/reset-password", methods=["POST"])
+def reset_password():
+    data = request.get_json(silent=True) or {}
+
+    token = data.get("token", "")
+    new_password = data.get("password", "")
+
+    if not isinstance(token, str) or not token:
+        return jsonify({
+            "success": False,
+            "message": "Invalid or expired reset link."
+        }), 400
+
+    if not isinstance(new_password, str) or len(new_password) < 8:
+        return jsonify({
+            "success": False,
+            "message": "Password must contain at least 8 characters."
+        }), 400
+
+    user_id = get_valid_password_reset_token(token)
+
+    if not user_id:
+        return jsonify({
+            "success": False,
+            "message": "This reset link is invalid or has expired."
+        }), 400
+
+    try:
+        password_hash = generate_password_hash(new_password)
+
+        updated = update_user_password(user_id, password_hash)
+
+        if not updated:
+            return jsonify({
+                "success": False,
+                "message": "Could not update your password. Please try again."
+            }), 400
+
+        # Remove any existing login session.
+        session.clear()
+
+        return jsonify({
+            "success": True,
+            "message": "Your password has been reset. You can now log in."
+        })
+
+    except Exception:
+        app.logger.exception("Password reset error")
+
+        return jsonify({
+            "success": False,
+            "message": "Something went wrong. Please try again."
+        }), 500
+
+
+# ==========================================
+# FILE SCANNER API
 # ==========================================
 
 @app.route("/api/scan", methods=["POST"])
+@login_required
 def scan():
-    global latest_tree, latest_tree_nodes
+    user_id = session["user_id"]
 
     data = request.get_json(silent=True) or {}
     directory_path = data.get("directory_path")
@@ -72,10 +495,13 @@ def scan():
 
     try:
         results = scan_directory(directory_path)
-        save_scan_results(results)
 
-        latest_tree = results["tree"]
-        latest_tree_nodes = results["total_tree_nodes"]
+        save_scan_results(results, user_id)
+
+        latest_trees[user_id] = {
+            "tree": results["tree"],
+            "nodes": results["total_tree_nodes"]
+        }
 
         return jsonify({
             "success": True,
@@ -99,32 +525,42 @@ def scan():
             "message": "Permission denied."
         }), 403
 
-    except Exception as error:
+    except Exception:
+        app.logger.exception("Folder scanning error")
+
         return jsonify({
             "success": False,
-            "message": str(error)
+            "message": "An error occurred while scanning the folder."
         }), 500
 
 
 @app.route("/api/files", methods=["GET"])
+@login_required
 def files():
+    user_id = session["user_id"]
+
     return jsonify({
         "success": True,
-        "files": get_all_files()
+        "files": get_all_files(user_id)
     })
 
 
 @app.route("/api/folders", methods=["GET"])
+@login_required
 def folders():
+    user_id = session["user_id"]
+
     return jsonify({
         "success": True,
-        "folders": get_all_folders()
+        "folders": get_all_folders(user_id)
     })
 
 
 @app.route("/api/duplicates", methods=["GET"])
+@login_required
 def duplicates():
-    duplicate_groups = get_duplicate_files()
+    user_id = session["user_id"]
+    duplicate_groups = get_duplicate_files(user_id)
 
     return jsonify({
         "success": True,
@@ -133,8 +569,12 @@ def duplicates():
 
 
 @app.route("/api/tree", methods=["GET"])
+@login_required
 def tree():
-    if latest_tree is None:
+    user_id = session["user_id"]
+    user_tree = latest_trees.get(user_id)
+
+    if user_tree is None:
         return jsonify({
             "success": False,
             "message": "No folder has been scanned yet."
@@ -142,8 +582,8 @@ def tree():
 
     return jsonify({
         "success": True,
-        "tree": latest_tree,
-        "total_tree_nodes": latest_tree_nodes
+        "tree": user_tree["tree"],
+        "total_tree_nodes": user_tree["nodes"]
     })
 
 
