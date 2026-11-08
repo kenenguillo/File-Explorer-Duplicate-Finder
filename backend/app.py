@@ -8,6 +8,8 @@ import smtplib
 from datetime import timedelta
 from email.message import EmailMessage
 from functools import wraps
+from backend.personal_vault import PersonalVault
+vault = PersonalVault(vault_dir="secure_vault")
 
 from flask import (
     Flask,
@@ -593,3 +595,45 @@ def tree():
 
 if __name__ == "__main__":
     app.run(debug=True, port=5000)
+
+#============================================
+# PERSONAL VAULT ROUTE
+#============================================
+@app.route('/api/vault/upload', methods=['POST'])
+def vault_upload():
+    """Endpoint to securely upload files into the vault using a PIN."""
+    if 'file' not in request.files:
+        return jsonify({"error": "No file uploaded."}), 400
+    
+    file_obj = request.files['file']
+    pin = request.form.get('pin')
+    
+    if not pin:
+        return jsonify({"error": "Vault PIN is required."}), 400
+        
+    try:
+        # Attempts to verify PIN and save the file safely
+        result = vault.store_file(file_obj, pin)
+        return jsonify(result), 200
+    except PermissionError as e:
+        return jsonify({"error": str(e)}), 403
+    except Exception as e:
+        return jsonify({"error": str(e)}), 500
+
+
+@app.route('/api/vault/files', methods=['POST'])
+def vault_list():
+    """Endpoint to view files inside the vault by providing the correct PIN."""
+    data = request.get_json() or request.form
+    pin = data.get('pin')
+    
+    if not pin:
+        return jsonify({"error": "Vault PIN is required."}), 400
+        
+    try:
+        files = vault.list_vault_files(pin)
+        return jsonify({"status": "success", "files": files}), 200
+    except PermissionError as e:
+        return jsonify({"error": str(e)}), 403
+    except Exception as e:
+        return jsonify({"error": str(e)}), 500
