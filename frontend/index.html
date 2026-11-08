@@ -168,6 +168,38 @@
                         U
                     </div>
 
+                    <!-- Personal Vault Trigger Button -->
+<button id="vault-btn" onclick="openVaultModal()" class="vault-btn">
+    🔒 Personal Vault
+</button>
+
+<!-- Vault PIN & File Modal -->
+<div id="vault-modal" class="modal" style="display: none;">
+    <div class="modal-content">
+        <span class="close" onclick="closeVaultModal()">&times;</span>
+        <h2>Personal Vault</h2>
+        
+        <!-- PIN Verification Form -->
+        <div id="pin-section">
+            <p>Enter your 4-digit PIN to unlock:</p>
+            <input type="password" id="vault-pin-input" maxlength="4" placeholder="••••">
+            <button onclick="verifyVaultPin()">Unlock</button>
+            <p id="pin-error" style="color: red;"></p>
+        </div>
+
+        <!-- Unlocked Content (Hidden initially) -->
+        <div id="vault-content" style="display: none;">
+            <h3>Secured Files</h3>
+            <ul id="vault-file-list"></ul>
+
+            <hr>
+            <h4>Upload to Vault</h4>
+            <input type="file" id="vault-file-input">
+            <button onclick="uploadToVault()">Secure File</button>
+        </div>
+    </div>
+</div>
+
                     <!-- LOGOUT BUTTON -->
                     <button
                         id="logout-btn"
