@@ -8,13 +8,7 @@ import smtplib
 from datetime import timedelta
 from email.message import EmailMessage
 from functools import wraps
-
-# Safely import your Personal Vault without touching teammates' files
-try:
-    from personal_vault import PersonalVault
-except ImportError:
-    from backend.personal_vault import PersonalVault
-
+from personal_vault import PersonalVault
 vault = PersonalVault(vault_dir="secure_vault")
 
 from flask import (
