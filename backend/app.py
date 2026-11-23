@@ -593,26 +593,35 @@ def tree():
 # PERSONAL VAULT ROUTES
 # ==========================================
 
-@app.route("/api/vault/upload", methods=["POST"])
+@app.route("/api/vault/status", methods=["GET"])
 @login_required
-def vault_upload():
-    """Endpoint to securely upload files into the vault using a PIN."""
-    if "file" not in request.files:
-        return jsonify({"success": False, "error": "No file uploaded."}), 400
+def vault_status():
+    """Check whether a custom Vault PIN has been set yet."""
+    return jsonify({
+        "success": True,
+        "has_pin": vault.has_pin()
+    }), 200
 
-    file_obj = request.files["file"]
-    pin = request.form.get("pin")
+
+@app.route("/api/vault/set-pin", methods=["POST"])
+@login_required
+def vault_set_pin():
+    """Allow a user to set their own Vault PIN if none exists yet."""
+    data = request.get_json(silent=True) or request.form or {}
+    pin = (data.get("pin") or "").strip()
 
     if not pin:
-        return jsonify({"success": False, "error": "Vault PIN is required."}), 400
+        return jsonify({"success": False, "error": "Please enter a PIN."}), 400
 
     try:
-        result = vault.store_file(file_obj, pin)
+        result = vault.set_pin(pin)
         return jsonify({"success": True, **result}), 200
+    except ValueError as e:
+        return jsonify({"success": False, "error": str(e)}), 400
     except PermissionError as e:
         return jsonify({"success": False, "error": str(e)}), 403
     except Exception as e:
-        app.logger.exception("Vault upload error")
+        app.logger.exception("Vault set PIN error")
         return jsonify({"success": False, "error": str(e)}), 500
 
 
@@ -635,6 +644,30 @@ def vault_list():
         app.logger.exception("Vault list error")
         return jsonify({"success": False, "error": str(e)}), 500
 
+
+@app.route("/api/vault/upload", methods=["POST"])
+@login_required
+def vault_upload():
+    """Endpoint to securely upload files into the vault using a PIN."""
+    if "file" not in request.files:
+        return jsonify({"success": False, "error": "No file uploaded."}), 400
+
+    file_obj = request.files["file"]
+    pin = request.form.get("pin")
+
+    if not pin:
+        return jsonify({"success": False, "error": "Vault PIN is required."}), 400
+
+    try:
+        result = vault.store_file(file_obj, pin)
+        return jsonify({"success": True, **result}), 200
+    except PermissionError as e:
+        return jsonify({"success": False, "error": str(e)}), 403
+    except Exception as e:
+        app.logger.exception("Vault upload error")
+        return jsonify({"success": False, "error": str(e)}), 500
+
+    
 # ==========================================
 # RUN SERVER
 # ==========================================

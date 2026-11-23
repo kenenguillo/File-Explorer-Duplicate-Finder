@@ -594,8 +594,219 @@ directoryInput.addEventListener("keydown", function (event) {
 
 
 // ==========================================
+// PERSONAL VAULT
+// ==========================================
+
+
+const VAULT_API_URL = `${window.location.origin}/api`;
+let currentVaultPin = "";
+let isVaultSetupMode = false;
+
+async function openVaultModal() {
+    const modal = document.getElementById("vault-modal");
+    const pinInput = document.getElementById("vault-pin-input");
+    const pinError = document.getElementById("pin-error");
+    const pinSection = document.getElementById("pin-section");
+    const vaultContent = document.getElementById("vault-content");
+
+    if (!modal) return;
+
+    currentVaultPin = "";
+    isVaultSetupMode = false;
+
+    if (pinInput) {
+        pinInput.value = "";
+        pinInput.placeholder = "••••";
+    }
+    if (pinError) pinError.textContent = "";
+    if (pinSection) pinSection.style.display = "block";
+    if (vaultContent) vaultContent.style.display = "none";
+
+    const promptText = pinSection ? pinSection.querySelector("p") : null;
+    const actionButton = pinSection ? pinSection.querySelector("button") : null;
+
+    if (promptText) promptText.textContent = "Checking vault status...";
+    if (actionButton) {
+        actionButton.textContent = "Unlock";
+        actionButton.disabled = true;
+    }
+
+    modal.style.display = "flex";
+
+    try {
+        const res = await fetch(`${VAULT_API_URL}/vault/status`, {
+            credentials: "include"
+        });
+        const data = await res.json();
+
+        if (!res.ok || data.success === false) {
+            throw new Error(data.error || "Could not check vault status.");
+        }
+
+        if (!data.has_pin) {
+            isVaultSetupMode = true;
+            if (promptText) {
+                promptText.textContent = "First time here: create your own 4-digit PIN:";
+            }
+            if (actionButton) actionButton.textContent = "Set PIN & Unlock";
+        } else {
+            isVaultSetupMode = false;
+            if (promptText) {
+                promptText.textContent = "Enter your 4-digit PIN to unlock:";
+            }
+            if (actionButton) actionButton.textContent = "Unlock";
+        }
+    } catch (err) {
+        if (promptText) promptText.textContent = "Enter your 4-digit PIN to unlock:";
+        if (pinError) pinError.textContent = err.message;
+    } finally {
+        if (actionButton) actionButton.disabled = false;
+    }
+}
+
+function closeVaultModal() {
+    const modal = document.getElementById("vault-modal");
+    if (modal) {
+        modal.style.display = "none";
+    }
+    currentVaultPin = "";
+    isVaultSetupMode = false;
+}
+
+async function parseJsonSafe(response) {
+    const text = await response.text();
+    try {
+        return JSON.parse(text);
+    } catch {
+        throw new Error(`Server returned HTTP ${response.status} (non-JSON): ${text.slice(0, 120)}`);
+    }
+}
+
+async function loadVaultFiles(pin) {
+    const fileList = document.getElementById("vault-file-list");
+    if (!fileList) return;
+
+    fileList.innerHTML = "<li>Loading vault files...</li>";
+
+    const response = await fetch(`${VAULT_API_URL}/vault/files`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        body: JSON.stringify({ pin })
+    });
+
+    const data = await response.json();
+
+    if (!response.ok || data.success === false) {
+        throw new Error(data.error || data.message || "Unable to unlock vault.");
+    }
+
+    const files = data.files || [];
+    fileList.innerHTML = "";
+
+    if (files.length === 0) {
+        fileList.innerHTML = "<li>No secured files in the vault yet.</li>";
+        return;
+    }
+
+    files.forEach((item) => {
+        const li = document.createElement("li");
+        li.textContent = typeof item === "string"
+            ? item
+            : (item.name || item.filename || JSON.stringify(item));
+        fileList.appendChild(li);
+    });
+}
+
+async function verifyVaultPin() {
+    const pinInput = document.getElementById("vault-pin-input");
+    const pinError = document.getElementById("pin-error");
+    const pinSection = document.getElementById("pin-section");
+    const vaultContent = document.getElementById("vault-content");
+
+    const pin = pinInput ? pinInput.value.trim() : "";
+    if (!pin) {
+        if (pinError) pinError.textContent = "Please enter a PIN.";
+        return;
+    }
+
+    if (pin.length < 4) {
+        if (pinError) pinError.textContent = "PIN must be at least 4 characters.";
+        return;
+    }
+
+    if (pinError) pinError.textContent = "";
+
+    try {
+        if (isVaultSetupMode) {
+            const setRes = await fetch(`${VAULT_API_URL}/vault/set-pin`, {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                credentials: "include",
+                body: JSON.stringify({ pin })
+            });
+           const setData = await parseJsonSafe(setRes);
+            if (!setRes.ok || setData.success === false) {
+                throw new Error(setData.error || setData.message || "Could not save PIN.");
+            }
+            isVaultSetupMode = false;
+        }
+
+        await loadVaultFiles(pin);
+        currentVaultPin = pin;
+        if (pinSection) pinSection.style.display = "none";
+        if (vaultContent) vaultContent.style.display = "block";
+    } catch (err) {
+        if (pinError) pinError.textContent = err.message;
+    }
+}
+
+async function uploadToVault() {
+    const fileInput = document.getElementById("vault-file-input");
+    const pinError = document.getElementById("pin-error");
+
+    if (!fileInput || !fileInput.files || fileInput.files.length === 0) {
+        alert("Please select a file to upload.");
+        return;
+    }
+
+    if (!currentVaultPin) {
+        alert("Vault PIN is missing. Please reopen the vault and enter your PIN.");
+        return;
+    }
+
+    const formData = new FormData();
+    formData.append("file", fileInput.files[0]);
+    formData.append("pin", currentVaultPin);
+
+    try {
+        const response = await fetch(`${VAULT_API_URL}/vault/upload`, {
+            method: "POST",
+            credentials: "include",
+            body: formData
+        });
+
+        const data = await parseJsonSafe(response);
+
+        if (!response.ok || data.success === false) {
+            throw new Error(data.error || data.message || "Vault upload failed.");
+        }
+
+        fileInput.value = "";
+        if (pinError) pinError.textContent = "";
+        await loadVaultFiles(currentVaultPin);
+        alert("File secured in Personal Vault.");
+    } catch (err) {
+        alert(err.message);
+    }
+}
+
+
+// ==========================================
 // INITIAL MESSAGE
 // ==========================================
 
 console.log("File Explorer JavaScript loaded successfully.");
 console.log("Waiting for a folder scan...");
+
+
