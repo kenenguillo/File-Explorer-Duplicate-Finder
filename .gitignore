@@ -2,3 +2,8 @@ __pycache__/
 *.pyc
 
 database/*.db
+
+
+# Personal vault local data
+secure_vault/*
+!secure_vault/.gitkeep
