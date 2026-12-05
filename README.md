@@ -1,5 +1,10 @@
 # File Explorer + Duplicate Finder
 
+## Running Locally
+- **Install dependencies:** Open PowerShell in the `File-Explorer-Duplicate-Finder` project root folder and run `pip install -r requirements.txt`.
+- **Launch:** Still in the `File-Explorer-Duplicate-Finder` root folder in PowerShell, type in terminal `.\run` (do **not** type just `run` in PowerShell, as PowerShell requires `.\` to run local scripts).
+- **View:** Open your browser and go to `http://127.0.0.1:5000`.
+
 ## Project Description
 
 File Explorer + Duplicate Finder is a web-based file management system designed to help users organize, browse, and manage files and folders. It also detects duplicate files by comparing their content using hashing techniques.
