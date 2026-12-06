@@ -1,4 +1,3 @@
-
 // ==========================================
 // FILE EXPLORER + DUPLICATE FINDER
 // Frontend JavaScript
@@ -242,96 +241,6 @@ async function scanFolder() {
 // ==========================================
 
 async function loadDashboardData(scanResult = {}) {
-
-    const dupSearchInput = document.getElementById("dup-search-input");
-const dupTypeFilter = document.getElementById("dup-type-filter");
-const dupSizeFilter = document.getElementById("dup-size-filter");
-const dupResetBtn = document.getElementById("dup-reset-btn");
-
-let allDuplicateGroups = [];
-
-function matchesDupType(file, selectedType) {
-  if (!selectedType || selectedType === "all") return true;
-  const ext = getFileType(file).toLowerCase();
-
-  const groups = {
-    image: [".png", ".jpg", ".jpeg", ".gif", ".webp", ".bmp", ".svg"],
-    video: [".mp4", ".mkv", ".avi", ".mov", ".wmv", ".webm"],
-    document: [".pdf", ".doc", ".docx", ".txt", ".xls", ".xlsx", ".ppt", ".pptx", ".csv"],
-    archive: [".zip", ".rar", ".7z", ".tar", ".gz"],
-  };
-
-  if (selectedType === "other") {
-    const known = Object.values(groups).flat();
-    return !known.includes(ext);
-  }
-
-  return (groups[selectedType] || []).includes(ext);
-}
-
-function matchesDupSize(file, selectedSize) {
-  if (!selectedSize || selectedSize === "all") return true;
-  const size = Number(file.size || 0);
-  const MB = 1024 * 1024;
-
-  if (selectedSize === "small") return size < MB;
-  if (selectedSize === "medium") return size >= MB && size <= 100 * MB;
-  if (selectedSize === "large") return size > 100 * MB;
-  return true;
-}
-
-function getFilteredDuplicates() {
-  const query = (dupSearchInput?.value || "").trim().toLowerCase();
-  const typeVal = dupTypeFilter?.value || "all";
-  const sizeVal = dupSizeFilter?.value || "all";
-
-  return allDuplicateGroups
-    .map((group) => {
-      const matchingFiles = (group.files || []).filter((file) => {
-        const name = (file.name || "").toLowerCase();
-        const path = (file.path || "").toLowerCase();
-        const ext = getFileType(file).toLowerCase();
-
-        const matchesQuery =
-          !query ||
-          name.includes(query) ||
-          path.includes(query) ||
-          ext.includes(query);
-
-        return (
-          matchesQuery &&
-          matchesDupType(file, typeVal) &&
-          matchesDupSize(file, sizeVal)
-        );
-      });
-
-      // Keep the group if at least 2 matching files remain (or 1 if filtering a single copy)
-      if (matchingFiles.length === 0) return null;
-
-      return {
-        ...group,
-        files: matchingFiles,
-        count: matchingFiles.length,
-      };
-    })
-    .filter(Boolean);
-}
-
-function applyDuplicateFilters() {
-  const filtered = getFilteredDuplicates();
-  renderDuplicates(filtered); // Replace with your existing duplicate-rendering function name
-}
-
-dupSearchInput?.addEventListener("input", applyDuplicateFilters);
-dupTypeFilter?.addEventListener("change", applyDuplicateFilters);
-dupSizeFilter?.addEventListener("change", applyDuplicateFilters);
-
-dupResetBtn?.addEventListener("click", () => {
-  if (dupSearchInput) dupSearchInput.value = "";
-  if (dupTypeFilter) dupTypeFilter.value = "all";
-  if (dupSizeFilter) dupSizeFilter.value = "all";
-  applyDuplicateFilters();
-});
     const [
         filesResponse,
         foldersResponse,
@@ -380,7 +289,7 @@ dupResetBtn?.addEventListener("click", () => {
 
     fileCountLabel.textContent = scannedFiles.length + " items";
 
-   // Update Storage Analyzer
+    // Update Storage Analyzer
     calculateStorageStats(duplicates);
 
     // Save for duplicate filtering & display dashboard sections
@@ -522,8 +431,6 @@ function displayFolders(folders) {
         foldersContainer.appendChild(card);
     });
 }
-
-
 // ==========================================
 // DISPLAY DUPLICATE FILES
 // ==========================================
@@ -799,6 +706,7 @@ clearFileFiltersBtn?.addEventListener("click", () => {
     applyFileFilters();
 });
 
+
 // ==========================================
 // DUPLICATE FILES SEARCHER & FILTERS
 // ==========================================
@@ -887,8 +795,6 @@ dupResetBtn?.addEventListener("click", () => {
     if (dupSizeFilter) dupSizeFilter.value = "all";
     applyDuplicateFilters();
 });
-
-
 // ==========================================
 // BUTTON EVENTS
 // ==========================================
@@ -908,10 +814,73 @@ directoryInput.addEventListener("keydown", function (event) {
 // PERSONAL VAULT
 // ==========================================
 
-
 const VAULT_API_URL = `${window.location.origin}/api`;
 let currentVaultPin = "";
 let isVaultSetupMode = false;
+let isVaultResetMode = false;
+
+function getVaultPrimaryActionButton() {
+    const pinSection = document.getElementById("pin-section");
+    if (!pinSection) return null;
+    return pinSection.querySelector("button[type='submit']") || pinSection.querySelector("button");
+}
+
+function setVaultResetFieldsVisible(show) {
+    const resetFields = document.getElementById("vault-reset-fields");
+    const accountPasswordInput = document.getElementById("vault-account-password");
+    const toggleBtn = document.getElementById("vault-reset-toggle-btn");
+
+    if (resetFields) {
+        resetFields.style.display = show ? "block" : "none";
+    }
+    if (!show && accountPasswordInput) {
+        accountPasswordInput.value = "";
+    }
+    if (toggleBtn) {
+        toggleBtn.textContent = show ? "Cancel reset" : "Forgot PIN? Reset it";
+    }
+}
+
+function toggleVaultResetMode() {
+    const pinInput = document.getElementById("vault-pin-input");
+    const pinError = document.getElementById("pin-error");
+    const pinSection = document.getElementById("pin-section");
+    const promptText = pinSection ? pinSection.querySelector("p") : null;
+    const actionButton = getVaultPrimaryActionButton();
+
+    isVaultResetMode = !isVaultResetMode;
+    if (pinError) pinError.textContent = "";
+    if (pinInput) pinInput.value = "";
+
+    if (isVaultResetMode) {
+        setVaultResetFieldsVisible(true);
+        if (promptText) {
+            promptText.textContent = "Enter a new PIN (4+ chars) and your account password:";
+        }
+        if (actionButton) {
+            actionButton.textContent = "Reset PIN";
+        }
+    } else {
+        setVaultResetFieldsVisible(false);
+        if (promptText) {
+            promptText.textContent = isVaultSetupMode
+                ? "First time here: create your own 4-digit PIN:"
+                : "Enter your 4-digit PIN to unlock:";
+        }
+        if (actionButton) {
+            actionButton.textContent = isVaultSetupMode ? "Set PIN & Unlock" : "Unlock";
+        }
+    }
+}
+
+async function parseJsonSafe(response) {
+    const text = await response.text();
+    try {
+        return JSON.parse(text);
+    } catch {
+        throw new Error(`Server returned HTTP ${response.status} (non-JSON): ${text.slice(0, 120)}`);
+    }
+}
 
 async function openVaultModal() {
     const modal = document.getElementById("vault-modal");
@@ -924,6 +893,7 @@ async function openVaultModal() {
 
     currentVaultPin = "";
     isVaultSetupMode = false;
+    isVaultResetMode = false;
 
     if (pinInput) {
         pinInput.value = "";
@@ -933,8 +903,10 @@ async function openVaultModal() {
     if (pinSection) pinSection.style.display = "block";
     if (vaultContent) vaultContent.style.display = "none";
 
+    setVaultResetFieldsVisible(false);
+
     const promptText = pinSection ? pinSection.querySelector("p") : null;
-    const actionButton = pinSection ? pinSection.querySelector("button") : null;
+    const actionButton = getVaultPrimaryActionButton();
 
     if (promptText) promptText.textContent = "Checking vault status...";
     if (actionButton) {
@@ -948,7 +920,7 @@ async function openVaultModal() {
         const res = await fetch(`${VAULT_API_URL}/vault/status`, {
             credentials: "include"
         });
-        const data = await res.json();
+        const data = await parseJsonSafe(res);
 
         if (!res.ok || data.success === false) {
             throw new Error(data.error || "Could not check vault status.");
@@ -982,15 +954,8 @@ function closeVaultModal() {
     }
     currentVaultPin = "";
     isVaultSetupMode = false;
-}
-
-async function parseJsonSafe(response) {
-    const text = await response.text();
-    try {
-        return JSON.parse(text);
-    } catch {
-        throw new Error(`Server returned HTTP ${response.status} (non-JSON): ${text.slice(0, 120)}`);
-    }
+    isVaultResetMode = false;
+    setVaultResetFieldsVisible(false);
 }
 
 async function loadVaultFiles(pin) {
@@ -1006,7 +971,7 @@ async function loadVaultFiles(pin) {
         body: JSON.stringify({ pin })
     });
 
-    const data = await response.json();
+    const data = await parseJsonSafe(response);
 
     if (!response.ok || data.success === false) {
         throw new Error(data.error || data.message || "Unable to unlock vault.");
@@ -1016,17 +981,107 @@ async function loadVaultFiles(pin) {
     fileList.innerHTML = "";
 
     if (files.length === 0) {
-        fileList.innerHTML = "<li>No secured files in the vault yet.</li>";
+        const emptyItem = document.createElement("li");
+        emptyItem.textContent = "No secured files in the vault yet.";
+        fileList.appendChild(emptyItem);
         return;
     }
 
     files.forEach((item) => {
-        const li = document.createElement("li");
-        li.textContent = typeof item === "string"
+        const filename = typeof item === "string"
             ? item
-            : (item.name || item.filename || JSON.stringify(item));
+            : (item.name || item.filename || "");
+
+        const li = document.createElement("li");
+        li.style.display = "flex";
+        li.style.alignItems = "center";
+        li.style.justifyContent = "space-between";
+        li.style.gap = "12px";
+        li.style.padding = "10px 0";
+        li.style.borderBottom = "1px solid #e5e7eb";
+
+        const name = document.createElement("span");
+        name.textContent = filename || "Unknown file";
+        name.style.minWidth = "0";
+        name.style.flex = "1";
+        name.style.overflowWrap = "anywhere";
+
+        const deleteButton = document.createElement("button");
+        deleteButton.type = "button";
+        deleteButton.textContent = "Delete";
+        deleteButton.className = "vault-delete-btn";
+        deleteButton.style.flexShrink = "0";
+        deleteButton.style.padding = "7px 12px";
+        deleteButton.style.border = "none";
+        deleteButton.style.borderRadius = "7px";
+        deleteButton.style.backgroundColor = "#dc2626";
+        deleteButton.style.color = "#ffffff";
+        deleteButton.style.fontSize = "13px";
+        deleteButton.style.fontWeight = "600";
+        deleteButton.style.cursor = "pointer";
+
+        deleteButton.addEventListener("mouseenter", () => {
+            deleteButton.style.backgroundColor = "#b91c1c";
+        });
+        deleteButton.addEventListener("mouseleave", () => {
+            deleteButton.style.backgroundColor = "#dc2626";
+        });
+        deleteButton.addEventListener("click", () => {
+            deleteVaultFile(filename, deleteButton);
+        });
+
+        li.append(name, deleteButton);
         fileList.appendChild(li);
     });
+}
+
+async function deleteVaultFile(filename, button) {
+    if (!filename) {
+        alert("Could not identify the selected vault file.");
+        return;
+    }
+
+    const confirmed = window.confirm(
+        `Are you sure you want to permanently delete "${filename}" from your Personal Vault?`
+    );
+    if (!confirmed) return;
+
+    if (!currentVaultPin) {
+        alert("Your Vault PIN is not available. Please unlock the vault again.");
+        return;
+    }
+
+    if (button) {
+        button.disabled = true;
+        button.textContent = "Deleting...";
+        button.style.opacity = "0.6";
+        button.style.cursor = "not-allowed";
+    }
+
+    try {
+        const response = await fetch(`${VAULT_API_URL}/vault/delete`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            credentials: "include",
+            body: JSON.stringify({ filename, pin: currentVaultPin })
+        });
+
+        const data = await parseJsonSafe(response);
+        if (!response.ok || data.success === false) {
+            throw new Error(data.error || data.message || "Could not delete the file.");
+        }
+
+        await loadVaultFiles(currentVaultPin);
+        alert(data.message || `${filename} was deleted from your Personal Vault.`);
+    } catch (error) {
+        alert(error.message || "Could not delete the secured file.");
+        if (button) {
+            button.disabled = false;
+            button.textContent = "Delete";
+            button.style.opacity = "1";
+            button.style.cursor = "pointer";
+        }
+    }
 }
 
 async function verifyVaultPin() {
@@ -1049,14 +1104,42 @@ async function verifyVaultPin() {
     if (pinError) pinError.textContent = "";
 
     try {
-        if (isVaultSetupMode) {
+        if (isVaultResetMode) {
+            const accountPasswordInput = document.getElementById("vault-account-password");
+            const accountPassword = accountPasswordInput ? accountPasswordInput.value : "";
+
+            if (!accountPassword) {
+                if (pinError) pinError.textContent = "Please enter your account password to reset the PIN.";
+                return;
+            }
+
+            const resetRes = await fetch(`${VAULT_API_URL}/vault/reset-pin`, {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                credentials: "include",
+                body: JSON.stringify({
+                    new_pin: pin,
+                    account_password: accountPassword
+                })
+            });
+            const resetData = await parseJsonSafe(resetRes);
+
+            if (!resetRes.ok || resetData.success === false) {
+                throw new Error(resetData.error || resetData.message || "Could not reset Vault PIN.");
+            }
+
+            isVaultResetMode = false;
+            isVaultSetupMode = false;
+            setVaultResetFieldsVisible(false);
+        } else if (isVaultSetupMode) {
             const setRes = await fetch(`${VAULT_API_URL}/vault/set-pin`, {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
                 credentials: "include",
                 body: JSON.stringify({ pin })
             });
-           const setData = await parseJsonSafe(setRes);
+            const setData = await parseJsonSafe(setRes);
+
             if (!setRes.ok || setData.success === false) {
                 throw new Error(setData.error || setData.message || "Could not save PIN.");
             }
@@ -1118,6 +1201,3 @@ async function uploadToVault() {
 // ==========================================
 
 console.log("File Explorer JavaScript loaded successfully.");
-console.log("Waiting for a folder scan...");
-
-

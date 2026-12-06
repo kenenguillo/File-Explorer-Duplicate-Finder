@@ -261,6 +261,27 @@ def get_user_by_id(user_id):
         connection.close()
 
 
+def get_user_by_id_with_password(user_id):
+    """Find a user by ID, including their password hash."""
+
+    connection = connect_db()
+
+    try:
+        cursor = connection.cursor()
+
+        cursor.execute("""
+            SELECT id, name, email, password_hash, created_at
+            FROM users
+            WHERE id = ?
+        """, (user_id,))
+
+        row = cursor.fetchone()
+        return dict(row) if row else None
+
+    finally:
+        connection.close()
+
+
 def update_user_password(user_id, password_hash):
     """Update a user's password and invalidate reset tokens."""
 

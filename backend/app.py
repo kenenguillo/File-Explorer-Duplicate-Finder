@@ -32,6 +32,7 @@ from backend.database import (
     create_user,
     get_user_by_email,
     get_user_by_id,
+    get_user_by_id_with_password,
     save_scan_results,
     get_all_files,
     get_all_folders,
@@ -695,6 +696,44 @@ def vault_set_pin():
         return jsonify({"success": False, "error": str(e)}), 500
 
 
+@app.route("/api/vault/reset-pin", methods=["POST"])
+@login_required
+def vault_reset_pin():
+    """Reset the Vault PIN after verifying the logged-in user's account password."""
+    data = request.get_json(silent=True) or request.form or {}
+    account_password = data.get("account_password", "")
+    new_pin = (data.get("new_pin") or "").strip()
+
+    if not account_password or not isinstance(account_password, str):
+        return jsonify({
+            "success": False,
+            "error": "Please enter your account password to reset the Vault PIN."
+        }), 400
+
+    if not new_pin:
+        return jsonify({
+            "success": False,
+            "error": "Please enter a new PIN."
+        }), 400
+
+    # Retrieve the user including password_hash for account verification.
+    user = get_user_by_id_with_password(session.get("user_id"))
+    if not user or not check_password_hash(user["password_hash"], account_password):
+        return jsonify({
+            "success": False,
+            "error": "Incorrect account password."
+        }), 403
+
+    try:
+        result = vault.reset_pin(new_pin)
+        return jsonify({"success": True, **result}), 200
+    except ValueError as e:
+        return jsonify({"success": False, "error": str(e)}), 400
+    except Exception as e:
+        app.logger.exception("Vault reset PIN error")
+        return jsonify({"success": False, "error": str(e)}), 500
+
+
 @app.route("/api/vault/files", methods=["POST"])
 @login_required
 def vault_list():
@@ -713,6 +752,36 @@ def vault_list():
     except Exception as e:
         app.logger.exception("Vault list error")
         return jsonify({"success": False, "error": str(e)}), 500
+
+
+@app.route("/api/vault/delete", methods=["POST"])
+@login_required
+def vault_delete():
+    """Delete one secured vault file after verifying the Vault PIN."""
+    data = request.get_json(silent=True) or request.form or {}
+    pin = data.get("pin")
+    filename = data.get("filename")
+
+    if not isinstance(pin, str) or not pin:
+        return jsonify({"success": False, "error": "Vault PIN is required."}), 400
+    if not isinstance(filename, str) or not filename.strip():
+        return jsonify({"success": False, "error": "Please select a file to delete."}), 400
+
+    try:
+        result = vault.delete_file(filename, pin)
+        return jsonify({"success": True, **result}), 200
+    except PermissionError as e:
+        return jsonify({"success": False, "error": str(e)}), 403
+    except FileNotFoundError as e:
+        return jsonify({"success": False, "error": str(e)}), 404
+    except ValueError as e:
+        return jsonify({"success": False, "error": str(e)}), 400
+    except Exception:
+        app.logger.exception("Vault delete error")
+        return jsonify({
+            "success": False,
+            "error": "Could not delete the secured file. Please try again."
+        }), 500
 
 
 @app.route("/api/vault/upload", methods=["POST"])
@@ -743,4 +812,4 @@ def vault_upload():
 # ==========================================
 
 if __name__ == "__main__":
-    app.run(debug=True, port=5000)
+    app.run(debug=True, port=5000) 

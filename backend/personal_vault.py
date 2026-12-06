@@ -6,7 +6,7 @@ from werkzeug.utils import secure_filename
 
 class PersonalVault:
     def __init__(self, vault_dir="secure_vault", pin_hash=None):
-        self.vault_dir = vault_dir
+        self.vault_dir = os.path.abspath(vault_dir)
         os.makedirs(self.vault_dir, exist_ok=True)
         self._pin_file = os.path.join(self.vault_dir, "vault_pin.json")
 
@@ -63,6 +63,19 @@ class PersonalVault:
         self._save_pin_hash()
         return {"status": "success", "message": "Vault PIN updated successfully."}
 
+    def reset_pin(self, new_pin: str):
+        """Overwrite the existing PIN after account verification."""
+        cleaned = str(new_pin).strip()
+        if len(cleaned) < 4:
+            raise ValueError("New Vault PIN must be at least 4 characters.")
+
+        self.pin_hash = self._hash_pin(cleaned)
+        self._save_pin_hash()
+        return {
+            "status": "success",
+            "message": "Vault PIN has been reset. Your saved files are intact.",
+        }
+
     def verify_pin(self, entered_pin: str) -> bool:
         """Verify the user's entered PIN against the stored hash."""
         if not self.pin_hash or entered_pin is None:
@@ -95,4 +108,39 @@ class PersonalVault:
             for name in os.listdir(self.vault_dir)
             if name != "vault_pin.json"
             and os.path.isfile(os.path.join(self.vault_dir, name))
+            and not os.path.islink(os.path.join(self.vault_dir, name))
         ]
+
+    def delete_file(self, filename: str, entered_pin: str):
+        """Delete one file from the vault after verifying the Vault PIN."""
+        if not self.verify_pin(entered_pin):
+            raise PermissionError("Incorrect Vault PIN.")
+
+        if not isinstance(filename, str) or not filename.strip():
+            raise ValueError("Invalid filename.")
+
+        filename = filename.strip()
+        safe_filename = secure_filename(filename)
+
+        # Accept only a plain secured filename; reject paths and metadata.
+        if (
+            not safe_filename
+            or safe_filename != filename
+            or filename in {".", "..", "vault_pin.json"}
+        ):
+            raise ValueError("Invalid vault filename.")
+
+        vault_root = os.path.abspath(self.vault_dir)
+        target_path = os.path.abspath(os.path.join(vault_root, filename))
+
+        if os.path.commonpath([vault_root, target_path]) != vault_root:
+            raise ValueError("Invalid vault file path.")
+
+        if os.path.islink(target_path) or not os.path.isfile(target_path):
+            raise FileNotFoundError("The selected file was not found in the vault.")
+
+        os.remove(target_path)
+        return {
+            "status": "success",
+            "message": f"{filename} was deleted from Personal Vault.",
+        }
