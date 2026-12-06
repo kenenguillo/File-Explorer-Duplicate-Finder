@@ -1,5 +1,5 @@
-
 import os
+from collections import defaultdict
 
 from backend.hashing import calculate_file_hash
 from backend.duplicate_finder import find_duplicates
@@ -11,13 +11,24 @@ EXCLUDED_FOLDERS = {
     "__pycache__",
     ".venv",
     "venv",
-    "node_modules"
+    "node_modules",
+    "appdata",
+    "$recycle.bin",
+    "system volume information",
+    "windows",
+    "program files",
+    "program files (x86)",
+    "programdata",
 }
+
+
+def should_skip_dir(dir_name: str) -> bool:
+    low = dir_name.lower()
+    return low in EXCLUDED_FOLDERS or (dir_name.startswith(".") and dir_name not in {".", ".."})
 
 
 def serialize_tree(node):
     """Convert a TreeNode into a JSON-compatible dictionary."""
-
     return {
         "name": node.name,
         "path": node.path,
@@ -29,9 +40,50 @@ def serialize_tree(node):
     }
 
 
+def _walk_scandir(current_dir: str, folders: list, files: list):
+    """Fast recursive directory walk using os.scandir."""
+    try:
+        with os.scandir(current_dir) as entries:
+            for entry in entries:
+                try:
+                    name = entry.name
+                    if entry.is_dir(follow_symlinks=False):
+                        if should_skip_dir(name):
+                            continue
+
+                        folder_path = os.path.normcase(entry.path)
+                        folders.append({
+                            "name": name,
+                            "path": folder_path,
+                        })
+                        _walk_scandir(entry.path, folders, files)
+
+                    elif entry.is_file(follow_symlinks=False):
+                        stat_info = entry.stat(follow_symlinks=False)
+                        file_size = stat_info.st_size
+
+                        # Skip empty files
+                        if file_size == 0:
+                            continue
+
+                        file_path = os.path.normcase(entry.path)
+                        file_type = os.path.splitext(name)[1].lower()
+
+                        files.append({
+                            "name": name,
+                            "path": file_path,
+                            "size": file_size,
+                            "type": file_type,
+                            "hash": None,
+                        })
+                except OSError:
+                    continue
+    except OSError:
+        return
+
+
 def scan_directory(directory_path):
     """Scan files, detect duplicates, and build an N-ary Tree."""
-
     if not os.path.exists(directory_path):
         raise FileNotFoundError("The selected folder does not exist.")
 
@@ -39,72 +91,34 @@ def scan_directory(directory_path):
         raise NotADirectoryError("The selected path is not a folder.")
 
     root_path = os.path.normcase(os.path.realpath(directory_path))
-    root_name = os.path.basename(root_path)
+    root_name = os.path.basename(root_path) or root_path
 
     files = []
     folders = []
 
-    # Initialize the N-ary Tree
-    file_tree = NaryTree(root_name, root_path)
+    # 1. Fast directory traversal with os.scandir
+    _walk_scandir(root_path, folders, files)
 
-    for current_path, directory_names, file_names in os.walk(root_path):
+    # 2. Only hash files that share the exact same byte size (huge speedup on large folders)
+    size_groups = defaultdict(list)
+    for file_info in files:
+        size_groups[file_info["size"]].append(file_info)
 
-        directory_names[:] = [
-            folder for folder in directory_names
-            if folder not in EXCLUDED_FOLDERS
-        ]
-
-        # Collect folders
-        for folder_name in directory_names:
-            folder_path = os.path.normcase(
-                os.path.realpath(
-                    os.path.join(current_path, folder_name)
-                )
-            )
-
-            folders.append({
-                "name": folder_name,
-                "path": folder_path
-            })
-
-        # Collect files and calculate hashes
-        for file_name in file_names:
-            file_path = os.path.normcase(
-                os.path.realpath(
-                    os.path.join(current_path, file_name)
-                )
-            )
-
+    for same_size_files in size_groups.values():
+        if len(same_size_files) < 2:
+            continue
+        for file_info in same_size_files:
             try:
-                file_size = os.path.getsize(file_path)
-
-                # Skip empty files
-                if file_size == 0:
-                    continue
-
-                file_type = os.path.splitext(file_name)[1].lower()
-                file_hash = calculate_file_hash(file_path)
-
-                if file_hash is None:
-                    continue
-
-                files.append({
-                    "name": file_name,
-                    "path": file_path,
-                    "size": file_size,
-                    "type": file_type,
-                    "hash": file_hash
-                })
-
+                file_info["hash"] = calculate_file_hash(file_info["path"])
             except OSError:
-                continue
+                file_info["hash"] = None
 
-    # Add folders to the tree, parents before children
+    # 3. Build N-ary Tree (parents before children)
+    file_tree = NaryTree(root_name, root_path)
     folders.sort(key=lambda folder: folder["path"].count(os.sep))
 
     for folder in folders:
         parent_path = os.path.dirname(folder["path"])
-
         file_tree.add_node(
             parent_path,
             folder["name"],
@@ -112,10 +126,8 @@ def scan_directory(directory_path):
             is_file=False
         )
 
-    # Add files to the tree
     for file_info in files:
         parent_path = os.path.dirname(file_info["path"])
-
         file_tree.add_node(
             parent_path,
             file_info["name"],
@@ -123,8 +135,9 @@ def scan_directory(directory_path):
             is_file=True
         )
 
-    # Find duplicate files using their hashes
-    duplicates = find_duplicates(files)
+    # 4. Find duplicate files among hashed candidates
+    hashed_files = [f for f in files if f["hash"] is not None]
+    duplicates = find_duplicates(hashed_files)
 
     return {
         "root": root_path,

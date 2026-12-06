@@ -1,4 +1,3 @@
-
 import os
 import re
 import sqlite3
@@ -8,6 +7,8 @@ import smtplib
 from datetime import timedelta
 from email.message import EmailMessage
 from functools import wraps
+from pathlib import Path
+
 from backend.personal_vault import PersonalVault
 vault = PersonalVault(vault_dir="secure_vault")
 
@@ -47,6 +48,21 @@ from backend.database import (
 
 BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 FRONTEND_FOLDER = os.path.join(BASE_DIR, "frontend")
+
+SKIP_NAMES = {
+    "appdata",
+    "$recycle.bin",
+    "system volume information",
+    "windows",
+    "program files",
+    "program files (x86)",
+    "programdata",
+    ".git",
+    ".venv",
+    "venv",
+    "__pycache__",
+    "node_modules",
+}
 
 app = Flask(__name__)
 
@@ -156,6 +172,65 @@ def send_password_reset_email(email, reset_link):
             server.send_message(message)
 
     return True
+
+
+# ==========================================
+# PATH RESOLUTION HELPER
+# ==========================================
+
+def is_skipped_path(path: Path) -> bool:
+    """Return True if any path segment is hidden or in SKIP_NAMES."""
+    for part in path.parts:
+        low = part.lower()
+        if low in SKIP_NAMES:
+            return True
+        if part.startswith(".") and part not in {".", ".."}:
+            return True
+    return False
+
+
+def resolve_target_path(raw_path: str) -> str:
+    """
+    Resolve a full path, short folder name (e.g. 'Downloads'),
+    or file path into an existing directory on the user's computer.
+    """
+    home = Path.home()
+    cleaned = (raw_path or "").strip().strip('"').strip("'")
+
+    if not cleaned:
+        docs = home / "Documents"
+        return str(docs if docs.exists() else home)
+
+    expanded = Path(os.path.expandvars(os.path.expanduser(cleaned)))
+
+    if expanded.exists():
+        target = expanded.parent if expanded.is_file() else expanded
+        if is_skipped_path(target):
+            raise PermissionError("Scanning system, hidden, or AppData folders is disabled.")
+        return str(target)
+
+    search_roots = [
+        home,
+        home / "Desktop",
+        home / "Documents",
+        home / "Downloads",
+        home / "Pictures",
+        home / "Videos",
+        home / "Music",
+        Path(BASE_DIR),
+    ]
+
+    for root in search_roots:
+        candidate = root / cleaned
+        if candidate.exists():
+            target = candidate.parent if candidate.is_file() else candidate
+            if is_skipped_path(target):
+                raise PermissionError("Scanning system, hidden, or AppData folders is disabled.")
+            return str(target)
+
+    raise FileNotFoundError(
+        f"Could not find '{cleaned}' in your PC's Home, Desktop, Documents, or Downloads."
+    )
 
 
 # ==========================================
@@ -487,15 +562,10 @@ def scan():
     user_id = session["user_id"]
 
     data = request.get_json(silent=True) or {}
-    directory_path = data.get("directory_path")
-
-    if not directory_path:
-        return jsonify({
-            "success": False,
-            "message": "Please provide a folder path."
-        }), 400
+    raw_path = data.get("directory_path", "")
 
     try:
+        directory_path = resolve_target_path(raw_path)
         results = scan_directory(directory_path)
 
         save_scan_results(results, user_id)
@@ -507,7 +577,7 @@ def scan():
 
         return jsonify({
             "success": True,
-            "message": "Folder scanned successfully.",
+            "message": f"Scanned: {directory_path}",
             "root": results["root"],
             "total_files": results["total_files"],
             "total_folders": results["total_folders"],
@@ -521,10 +591,10 @@ def scan():
             "message": str(error)
         }), 400
 
-    except PermissionError:
+    except PermissionError as error:
         return jsonify({
             "success": False,
-            "message": "Permission denied."
+            "message": str(error) or "Permission denied."
         }), 403
 
     except Exception:
@@ -667,13 +737,10 @@ def vault_upload():
         app.logger.exception("Vault upload error")
         return jsonify({"success": False, "error": str(e)}), 500
 
-    
+
 # ==========================================
 # RUN SERVER
 # ==========================================
 
-
 if __name__ == "__main__":
     app.run(debug=True, port=5000)
-
-

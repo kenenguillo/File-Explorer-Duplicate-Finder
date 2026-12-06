@@ -242,6 +242,96 @@ async function scanFolder() {
 // ==========================================
 
 async function loadDashboardData(scanResult = {}) {
+
+    const dupSearchInput = document.getElementById("dup-search-input");
+const dupTypeFilter = document.getElementById("dup-type-filter");
+const dupSizeFilter = document.getElementById("dup-size-filter");
+const dupResetBtn = document.getElementById("dup-reset-btn");
+
+let allDuplicateGroups = [];
+
+function matchesDupType(file, selectedType) {
+  if (!selectedType || selectedType === "all") return true;
+  const ext = getFileType(file).toLowerCase();
+
+  const groups = {
+    image: [".png", ".jpg", ".jpeg", ".gif", ".webp", ".bmp", ".svg"],
+    video: [".mp4", ".mkv", ".avi", ".mov", ".wmv", ".webm"],
+    document: [".pdf", ".doc", ".docx", ".txt", ".xls", ".xlsx", ".ppt", ".pptx", ".csv"],
+    archive: [".zip", ".rar", ".7z", ".tar", ".gz"],
+  };
+
+  if (selectedType === "other") {
+    const known = Object.values(groups).flat();
+    return !known.includes(ext);
+  }
+
+  return (groups[selectedType] || []).includes(ext);
+}
+
+function matchesDupSize(file, selectedSize) {
+  if (!selectedSize || selectedSize === "all") return true;
+  const size = Number(file.size || 0);
+  const MB = 1024 * 1024;
+
+  if (selectedSize === "small") return size < MB;
+  if (selectedSize === "medium") return size >= MB && size <= 100 * MB;
+  if (selectedSize === "large") return size > 100 * MB;
+  return true;
+}
+
+function getFilteredDuplicates() {
+  const query = (dupSearchInput?.value || "").trim().toLowerCase();
+  const typeVal = dupTypeFilter?.value || "all";
+  const sizeVal = dupSizeFilter?.value || "all";
+
+  return allDuplicateGroups
+    .map((group) => {
+      const matchingFiles = (group.files || []).filter((file) => {
+        const name = (file.name || "").toLowerCase();
+        const path = (file.path || "").toLowerCase();
+        const ext = getFileType(file).toLowerCase();
+
+        const matchesQuery =
+          !query ||
+          name.includes(query) ||
+          path.includes(query) ||
+          ext.includes(query);
+
+        return (
+          matchesQuery &&
+          matchesDupType(file, typeVal) &&
+          matchesDupSize(file, sizeVal)
+        );
+      });
+
+      // Keep the group if at least 2 matching files remain (or 1 if filtering a single copy)
+      if (matchingFiles.length === 0) return null;
+
+      return {
+        ...group,
+        files: matchingFiles,
+        count: matchingFiles.length,
+      };
+    })
+    .filter(Boolean);
+}
+
+function applyDuplicateFilters() {
+  const filtered = getFilteredDuplicates();
+  renderDuplicates(filtered); // Replace with your existing duplicate-rendering function name
+}
+
+dupSearchInput?.addEventListener("input", applyDuplicateFilters);
+dupTypeFilter?.addEventListener("change", applyDuplicateFilters);
+dupSizeFilter?.addEventListener("change", applyDuplicateFilters);
+
+dupResetBtn?.addEventListener("click", () => {
+  if (dupSearchInput) dupSearchInput.value = "";
+  if (dupTypeFilter) dupTypeFilter.value = "all";
+  if (dupSizeFilter) dupSizeFilter.value = "all";
+  applyDuplicateFilters();
+});
     const [
         filesResponse,
         foldersResponse,
@@ -290,13 +380,15 @@ async function loadDashboardData(scanResult = {}) {
 
     fileCountLabel.textContent = scannedFiles.length + " items";
 
-    // Update Storage Analyzer
+   // Update Storage Analyzer
     calculateStorageStats(duplicates);
 
-    // Display dashboard sections
+    // Save for duplicate filtering & display dashboard sections
+    allDuplicateGroups = duplicates;
+
     displayFiles(scannedFiles);
     displayFolders(folders);
-    displayDuplicates(duplicates);
+    applyDuplicateFilters();
 
     if (treeData.tree) {
         displayTree(treeData.tree);
@@ -557,24 +649,243 @@ function displayTree(root) {
 
 
 // ==========================================
-// SEARCH FILES
+// ADVANCED FILE, TYPE & SIZE SEARCHER
 // ==========================================
 
-searchInput.addEventListener("input", function () {
-    const searchTerm = searchInput.value.toLowerCase().trim();
+const fileSearchInput = document.getElementById("file-search-input");
+const fileTypeFilter = document.getElementById("file-type-filter");
+const fileSizeFilter = document.getElementById("file-size-filter");
+const clearFileFiltersBtn = document.getElementById("clear-file-filters-btn");
+
+function parseSizeToBytes(rawValue) {
+    const match = String(rawValue || "")
+        .trim()
+        .match(/^(\d+(?:\.\d+)?)\s*(b|kb|mb|gb|tb)?$/i);
+
+    if (!match) return null;
+
+    const amount = parseFloat(match[1]);
+    const unit = (match[2] || "b").toLowerCase();
+    const multipliers = {
+        b: 1,
+        kb: 1024,
+        mb: 1024 ** 2,
+        gb: 1024 ** 3,
+        tb: 1024 ** 4
+    };
+
+    return amount * (multipliers[unit] || 1);
+}
+
+function matchesSizeFilter(fileBytes, rule) {
+    if (!rule || rule === "all") return true;
+
+    let expr = rule.trim().toLowerCase();
+    if (expr.startsWith("range:")) expr = expr.slice(6);
+    else if (expr.startsWith("gt:")) expr = ">" + expr.slice(3);
+    else if (expr.startsWith("lt:")) expr = "<" + expr.slice(3);
+
+    // Range like "10mb-500mb" or "1gb-5gb"
+    const rangeMatch = expr.match(
+        /^(\d+(?:\.\d+)?\s*[kmgbt]?b)\s*-\s*(\d+(?:\.\d+)?\s*[kmgbt]?b)$/i
+    );
+    if (rangeMatch) {
+        const minBytes = parseSizeToBytes(rangeMatch[1]);
+        const maxBytes = parseSizeToBytes(rangeMatch[2]);
+        return (
+            minBytes !== null &&
+            maxBytes !== null &&
+            fileBytes >= minBytes &&
+            fileBytes <= maxBytes
+        );
+    }
+
+    // Comparison like ">50mb", ">=1gb", "<100mb", "<=500kb"
+    const cmpMatch = expr.match(
+        /^(>=|<=|>|<)\s*(\d+(?:\.\d+)?\s*[kmgbt]?b)$/i
+    );
+    if (cmpMatch) {
+        const operator = cmpMatch[1];
+        const targetBytes = parseSizeToBytes(cmpMatch[2]);
+        if (targetBytes === null) return true;
+
+        if (operator === ">") return fileBytes > targetBytes;
+        if (operator === ">=") return fileBytes >= targetBytes;
+        if (operator === "<") return fileBytes < targetBytes;
+        if (operator === "<=") return fileBytes <= targetBytes;
+    }
+
+    return true;
+}
+
+function getNormalizedExtension(file) {
+    return getFileType(file).replace(/^\./, "").toLowerCase();
+}
+
+function applyFileFilters() {
+    const topTerm = (searchInput?.value || "").trim().toLowerCase();
+    const localTerm = (fileSearchInput?.value || "").trim().toLowerCase();
+    const combinedQuery = `${topTerm} ${localTerm}`.trim();
+
+    const selectedType = fileTypeFilter?.value || "all";
+    const selectedSize = fileSizeFilter?.value || "all";
+
+    const allowedExtensions =
+        selectedType === "all"
+            ? null
+            : selectedType.split(",").map(ext => ext.trim().toLowerCase());
+
+    const tokens = combinedQuery.split(/\s+/).filter(Boolean);
 
     const filteredFiles = scannedFiles.filter(file => {
-        return (
-            (file.name || "").toLowerCase().includes(searchTerm) ||
-            (file.path || "").toLowerCase().includes(searchTerm) ||
-            getFileType(file).toLowerCase().includes(searchTerm)
-        );
+        const name = (file.name || "").toLowerCase();
+        const path = (file.path || "").toLowerCase();
+        const ext = getNormalizedExtension(file);
+        const fileBytes = Number(file.size || 0);
+
+        if (allowedExtensions && !allowedExtensions.includes(ext)) {
+            return false;
+        }
+
+        if (!matchesSizeFilter(fileBytes, selectedSize)) {
+            return false;
+        }
+
+        for (const token of tokens) {
+            // Size expression typed right in the search box, e.g. >100mb, <2gb, 10mb-200mb
+            if (
+                /^(>=|<=|>|<)\d/i.test(token) ||
+                /^\d+(?:\.\d+)?[kmgbt]?b-\d+(?:\.\d+)?[kmgbt]?b$/i.test(token)
+            ) {
+                if (!matchesSizeFilter(fileBytes, token)) return false;
+            }
+            // Extension typed with a leading dot, e.g. .pdf, .png, .docx
+            else if (token.startsWith(".")) {
+                const targetExt = token.slice(1);
+                if (ext !== targetExt && !name.endsWith(token)) return false;
+            }
+            // General name, extension, or folder path search
+            else {
+                if (
+                    !name.includes(token) &&
+                    !ext.includes(token) &&
+                    !path.includes(token)
+                ) {
+                    return false;
+                }
+            }
+        }
+
+        return true;
     });
 
     displayFiles(filteredFiles);
-
     fileCountLabel.textContent =
-        filteredFiles.length + " items";
+        filteredFiles.length === scannedFiles.length
+            ? `${filteredFiles.length} items`
+            : `${filteredFiles.length} of ${scannedFiles.length} items`;
+}
+
+searchInput?.addEventListener("input", applyFileFilters);
+fileSearchInput?.addEventListener("input", applyFileFilters);
+fileTypeFilter?.addEventListener("change", applyFileFilters);
+fileSizeFilter?.addEventListener("change", applyFileFilters);
+
+clearFileFiltersBtn?.addEventListener("click", () => {
+    if (searchInput) searchInput.value = "";
+    if (fileSearchInput) fileSearchInput.value = "";
+    if (fileTypeFilter) fileTypeFilter.value = "all";
+    if (fileSizeFilter) fileSizeFilter.value = "all";
+    applyFileFilters();
+});
+
+// ==========================================
+// DUPLICATE FILES SEARCHER & FILTERS
+// ==========================================
+
+const dupSearchInput = document.getElementById("dup-search-input");
+const dupTypeFilter = document.getElementById("dup-type-filter");
+const dupSizeFilter = document.getElementById("dup-size-filter");
+const dupResetBtn = document.getElementById("dup-reset-btn");
+
+let allDuplicateGroups = [];
+
+function matchesDupType(file, selectedType) {
+    if (!selectedType || selectedType === "all") return true;
+
+    const ext = getNormalizedExtension(file);
+    const allowed = selectedType.split(",").map(item => item.trim().toLowerCase());
+
+    if (selectedType === "other") {
+        const known = ["pdf", "doc", "docx", "txt", "rtf", "odt", "png", "jpg", "jpeg", "gif", "webp", "mp4", "mkv", "avi", "mov", "zip", "rar", "7z"];
+        return !known.includes(ext);
+    }
+
+    return allowed.includes(ext);
+}
+
+function getFilteredDuplicates() {
+    const query = (dupSearchInput?.value || "").trim().toLowerCase();
+    const typeVal = dupTypeFilter?.value || "all";
+    const sizeVal = dupSizeFilter?.value || "all";
+    const tokens = query.split(/\s+/).filter(Boolean);
+
+    return allDuplicateGroups
+        .map(group => {
+            const matchingFiles = (group.files || []).filter(file => {
+                const name = (file.name || "").toLowerCase();
+                const path = (file.path || "").toLowerCase();
+                const ext = getNormalizedExtension(file);
+                const fileBytes = Number(file.size || 0);
+
+                if (!matchesDupType(file, typeVal)) return false;
+                if (!matchesSizeFilter(fileBytes, sizeVal)) return false;
+
+                for (const token of tokens) {
+                    if (
+                        /^(>=|<=|>|<)\d/i.test(token) ||
+                        /^\d+(?:\.\d+)?[kmgbt]?b-\d+(?:\.\d+)?[kmgbt]?b$/i.test(token)
+                    ) {
+                        if (!matchesSizeFilter(fileBytes, token)) return false;
+                    } else if (token.startsWith(".")) {
+                        const targetExt = token.slice(1);
+                        if (ext !== targetExt && !name.endsWith(token)) return false;
+                    } else if (
+                        !name.includes(token) &&
+                        !ext.includes(token) &&
+                        !path.includes(token)
+                    ) {
+                        return false;
+                    }
+                }
+
+                return true;
+            });
+
+            if (matchingFiles.length === 0) return null;
+
+            return {
+                ...group,
+                files: matchingFiles,
+                count: matchingFiles.length
+            };
+        })
+        .filter(Boolean);
+}
+
+function applyDuplicateFilters() {
+    displayDuplicates(getFilteredDuplicates());
+}
+
+dupSearchInput?.addEventListener("input", applyDuplicateFilters);
+dupTypeFilter?.addEventListener("change", applyDuplicateFilters);
+dupSizeFilter?.addEventListener("change", applyDuplicateFilters);
+
+dupResetBtn?.addEventListener("click", () => {
+    if (dupSearchInput) dupSearchInput.value = "";
+    if (dupTypeFilter) dupTypeFilter.value = "all";
+    if (dupSizeFilter) dupSizeFilter.value = "all";
+    applyDuplicateFilters();
 });
 
 
