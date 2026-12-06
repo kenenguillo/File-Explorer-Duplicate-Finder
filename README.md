@@ -40,13 +40,13 @@ The project uses an N-ary Tree to represent folder structures and Hashing to ide
 
 ## Project Developers
 
-- Member 1
-- Member 2
-- Member 3
+- Beriño, Justin Dave D.
+- Ciudadano, Evan Iori D.
+- Enguillo, Kenethe D.
 
 ## Project Status
 
-Currently under development.
+Semi - Finish
 
 ## Academic Project
 
