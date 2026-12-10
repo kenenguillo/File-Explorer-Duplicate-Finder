@@ -1,0 +1,529 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>My Files | File Explorer</title>
+
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet"
+          href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
+
+    <style>
+        body {
+            background: #f8fafc;
+            font-family: Arial, sans-serif;
+        }
+
+        .tree-node {
+            margin-left: 22px;
+            border-left: 1px solid #dbe3ee;
+            padding-left: 12px;
+        }
+
+        .tree-row {
+            display: flex;
+            align-items: center;
+            gap: 9px;
+            padding: 8px;
+            border-radius: 7px;
+            cursor: pointer;
+            overflow-wrap: anywhere;
+        }
+
+        .tree-row:hover {
+            background: #eff6ff;
+        }
+
+        .tree-children.collapsed {
+            display: none;
+        }
+
+        .tree-toggle {
+            width: 16px;
+            color: #64748b;
+            font-size: 12px;
+        }
+
+        .file-path {
+            font-size: 12px;
+            color: #94a3b8;
+            overflow-wrap: anywhere;
+        }
+    </style>
+</head>
+
+<body>
+
+<div class="min-h-screen flex">
+
+    <!-- SIDEBAR -->
+    <aside class="w-64 bg-slate-900 text-white p-6 hidden md:block">
+        <h1 class="text-xl font-bold mb-10">
+            <i class="fa-solid fa-folder-open mr-2 text-blue-400"></i>
+            File Explorer
+        </h1>
+
+        <nav class="space-y-3">
+            <a href="/" class="block p-3 rounded hover:bg-slate-700">
+                <i class="fa-solid fa-gauge mr-3"></i> Dashboard
+            </a>
+
+            <a href="/my-files" class="block p-3 rounded bg-blue-600">
+                <i class="fa-solid fa-folder-tree mr-3"></i> My Files
+            </a>
+
+            <a href="/all-files" class="block p-3 rounded hover:bg-slate-700">
+                <i class="fa-solid fa-file mr-3"></i> All Files
+            </a>
+
+            <a href="/duplicates" class="block p-3 rounded hover:bg-slate-700">
+                <i class="fa-solid fa-copy mr-3"></i> Duplicate Finder
+            </a>
+
+            <a href="/storage" class="block p-3 rounded hover:bg-slate-700">
+                <i class="fa-solid fa-hard-drive mr-3"></i> Storage Analyzer
+            </a>
+
+            <a href="/history" class="block p-3 rounded hover:bg-slate-700">
+                <i class="fa-solid fa-clock-rotate-left mr-3"></i> Scan History
+            </a>
+        </nav>
+
+        <div class="mt-12 text-xs text-slate-400">
+            Data Structures & Algorithms Project
+        </div>
+    </aside>
+
+
+    <!-- MAIN CONTENT -->
+    <main class="flex-1 p-5 md:p-10">
+
+        <!-- HEADER -->
+        <header class="mb-8">
+            <div class="flex flex-wrap justify-between items-center gap-4">
+                <div>
+                    <h2 class="text-3xl font-bold text-slate-800">
+                        My Files
+                    </h2>
+                    <p class="text-slate-500 mt-2">
+                        Browse folders and visualize your file structure.
+                    </p>
+                </div>
+
+                <a href="/"
+                   class="bg-white border px-4 py-2 rounded-lg hover:bg-slate-100">
+                    <i class="fa-solid fa-arrow-left mr-2"></i>
+                    Dashboard
+                </a>
+            </div>
+        </header>
+
+
+        <!-- SCAN SECTION -->
+        <section class="bg-white p-6 rounded-xl shadow-sm mb-7">
+
+            <h3 class="font-bold text-lg text-slate-800 mb-2">
+                <i class="fa-solid fa-folder-plus text-blue-600 mr-2"></i>
+                Scan a Folder
+            </h3>
+
+            <p class="text-sm text-slate-500 mb-4">
+                Enter a folder path accessible to the computer running the backend.
+            </p>
+
+            <div class="flex flex-col md:flex-row gap-3">
+
+                <input
+                    type="text"
+                    id="directory-path"
+                    placeholder="Example: C:\Users\YourName\Documents"
+                    class="flex-1 border rounded-lg px-4 py-3 outline-none focus:ring-2 focus:ring-blue-400"
+                >
+
+                <button
+                    id="scan-button"
+                    class="bg-blue-600 hover:bg-blue-700 text-white px-6 py-3 rounded-lg font-semibold">
+                    <i class="fa-solid fa-magnifying-glass mr-2"></i>
+                    Scan Folder
+                </button>
+
+            </div>
+
+            <p id="scan-status" class="text-sm mt-3 text-slate-500">
+                Ready to scan.
+            </p>
+
+        </section>
+
+
+        <!-- STATISTICS -->
+        <section class="grid grid-cols-1 sm:grid-cols-3 gap-5 mb-7">
+
+            <div class="bg-white p-6 rounded-xl shadow-sm">
+                <div class="text-slate-500 text-sm">Total Folders</div>
+                <div id="folder-count" class="text-3xl font-bold mt-2">0</div>
+            </div>
+
+            <div class="bg-white p-6 rounded-xl shadow-sm">
+                <div class="text-slate-500 text-sm">Total Files</div>
+                <div id="file-count" class="text-3xl font-bold mt-2">0</div>
+            </div>
+
+            <div class="bg-white p-6 rounded-xl shadow-sm">
+                <div class="text-slate-500 text-sm">Total Tree Nodes</div>
+                <div id="node-count" class="text-3xl font-bold mt-2">0</div>
+            </div>
+
+        </section>
+
+
+        <!-- TREE EXPLORER -->
+        <section class="bg-white rounded-xl shadow-sm p-6">
+
+            <div class="flex flex-wrap justify-between items-center gap-3 mb-5">
+
+                <div>
+                    <h3 class="text-xl font-bold text-slate-800">
+                        <i class="fa-solid fa-sitemap text-blue-600 mr-2"></i>
+                        N-ary Tree Explorer
+                    </h3>
+
+                    <p class="text-sm text-slate-500 mt-1">
+                        Visual representation of folders and files.
+                    </p>
+                </div>
+
+                <div class="flex gap-2">
+                    <button id="expand-all"
+                        class="border px-3 py-2 rounded-lg text-sm hover:bg-slate-100">
+                        Expand All
+                    </button>
+
+                    <button id="collapse-all"
+                        class="border px-3 py-2 rounded-lg text-sm hover:bg-slate-100">
+                        Collapse All
+                    </button>
+                </div>
+
+            </div>
+
+
+            <!-- LEGEND -->
+            <div class="flex flex-wrap gap-5 text-sm text-slate-600 mb-5">
+                <span>
+                    <i class="fa-solid fa-folder text-yellow-500 mr-1"></i>
+                    Folder
+                </span>
+
+                <span>
+                    <i class="fa-solid fa-file text-blue-500 mr-1"></i>
+                    File
+                </span>
+            </div>
+
+
+            <!-- TREE CONTAINER -->
+            <div id="tree-container"
+                 class="border rounded-lg p-4 min-h-64 overflow-auto">
+
+                <div class="text-center text-slate-400 py-16">
+                    <i class="fa-solid fa-folder-open text-4xl mb-3"></i>
+                    <p>No folder scanned yet.</p>
+                    <p class="text-sm mt-1">
+                        Enter a folder path above to get started.
+                    </p>
+                </div>
+
+            </div>
+
+        </section>
+
+
+        <!-- SELECTED ITEM -->
+        <section id="selected-section"
+                 class="hidden bg-white rounded-xl shadow-sm p-6 mt-7">
+
+            <h3 class="font-bold text-lg mb-3">
+                Selected Item
+            </h3>
+
+            <p id="selected-name" class="font-semibold text-blue-700"></p>
+
+            <p id="selected-path" class="file-path mt-2"></p>
+
+            <p id="selected-type" class="text-sm text-slate-500 mt-2"></p>
+
+        </section>
+
+    </main>
+
+</div>
+
+
+<script>
+const API_URL = `${window.location.origin}/api`;
+
+const treeContainer = document.getElementById("tree-container");
+const scanButton = document.getElementById("scan-button");
+const directoryInput = document.getElementById("directory-path");
+const scanStatus = document.getElementById("scan-status");
+
+const folderCount = document.getElementById("folder-count");
+const fileCount = document.getElementById("file-count");
+const nodeCount = document.getElementById("node-count");
+
+
+function showMessage(message, isError = false) {
+    scanStatus.textContent = message;
+    scanStatus.className = isError
+        ? "text-sm mt-3 text-red-600"
+        : "text-sm mt-3 text-slate-500";
+}
+
+
+function showEmptyTree(message) {
+    treeContainer.innerHTML = "";
+
+    const paragraph = document.createElement("p");
+    paragraph.className = "text-center text-slate-400 py-16";
+    paragraph.textContent = message;
+
+    treeContainer.appendChild(paragraph);
+}
+
+
+function selectItem(node) {
+    document.getElementById("selected-section").classList.remove("hidden");
+
+    document.getElementById("selected-name").textContent = node.name;
+    document.getElementById("selected-path").textContent = node.path;
+
+    document.getElementById("selected-type").textContent =
+        node.is_file ? "File" : "Folder";
+}
+
+
+function createTreeNode(node) {
+
+    const wrapper = document.createElement("div");
+    wrapper.className = "tree-node";
+
+    const row = document.createElement("div");
+    row.className = "tree-row";
+
+    const toggle = document.createElement("span");
+    toggle.className = "tree-toggle";
+
+    const hasChildren =
+        Array.isArray(node.children) && node.children.length > 0;
+
+    toggle.textContent = hasChildren ? "▼" : "";
+
+    const icon = document.createElement("i");
+
+    if (node.is_file) {
+        icon.className = "fa-solid fa-file text-blue-500";
+    } else {
+        icon.className = "fa-solid fa-folder text-yellow-500";
+    }
+
+    const name = document.createElement("span");
+    name.className = "text-sm text-slate-700";
+    name.textContent = node.name;
+
+    row.appendChild(toggle);
+    row.appendChild(icon);
+    row.appendChild(name);
+
+    row.addEventListener("click", () => {
+        selectItem(node);
+
+        if (hasChildren) {
+            childrenContainer.classList.toggle("collapsed");
+
+            toggle.textContent =
+                childrenContainer.classList.contains("collapsed")
+                    ? "▶"
+                    : "▼";
+        }
+    });
+
+    wrapper.appendChild(row);
+
+    if (hasChildren) {
+
+        const childrenContainer = document.createElement("div");
+        childrenContainer.className = "tree-children";
+
+        node.children.forEach(child => {
+            childrenContainer.appendChild(createTreeNode(child));
+        });
+
+        wrapper.appendChild(childrenContainer);
+    }
+
+    return wrapper;
+}
+
+
+function renderTree(tree) {
+
+    treeContainer.innerHTML = "";
+
+    if (!tree) {
+        showEmptyTree("No tree data available.");
+        return;
+    }
+
+    treeContainer.appendChild(createTreeNode(tree));
+}
+
+
+async function loadTree() {
+
+    try {
+        const response = await fetch(`${API_URL}/tree`);
+
+        const data = await response.json();
+
+        if (!response.ok) {
+            showEmptyTree(data.message || "No scanned folder available.");
+            return;
+        }
+
+        renderTree(data.tree);
+
+        nodeCount.textContent = data.total_tree_nodes ?? 0;
+
+    } catch (error) {
+        showMessage("Unable to load the folder tree.", true);
+    }
+}
+
+
+async function loadStatistics() {
+
+    try {
+        const [foldersResponse, filesResponse] = await Promise.all([
+            fetch(`${API_URL}/folders`),
+            fetch(`${API_URL}/files`)
+        ]);
+
+        if (!foldersResponse.ok || !filesResponse.ok) {
+            throw new Error("Unable to retrieve file information.");
+        }
+
+        const foldersData = await foldersResponse.json();
+        const filesData = await filesResponse.json();
+
+        folderCount.textContent = foldersData.folders?.length ?? 0;
+        fileCount.textContent = filesData.files?.length ?? 0;
+
+    } catch (error) {
+        showMessage(error.message, true);
+    }
+}
+
+
+async function scanFolder() {
+
+    const directoryPath = directoryInput.value.trim();
+
+    if (!directoryPath) {
+        showMessage("Please enter a folder path first.", true);
+        return;
+    }
+
+    scanButton.disabled = true;
+    scanButton.innerHTML =
+        '<i class="fa-solid fa-spinner fa-spin mr-2"></i> Scanning...';
+
+    showMessage("Scanning folder. Please wait...");
+
+    try {
+
+        const response = await fetch(`${API_URL}/scan`, {
+            method: "POST",
+            headers: {
+                "Content-Type": "application/json"
+            },
+            body: JSON.stringify({
+                directory_path: directoryPath
+            })
+        });
+
+        const data = await response.json();
+
+        if (!response.ok || !data.success) {
+            throw new Error(data.message || "Folder scanning failed.");
+        }
+
+        showMessage(data.message || "Folder scanned successfully.");
+
+        folderCount.textContent = data.total_folders ?? 0;
+        fileCount.textContent = data.total_files ?? 0;
+        nodeCount.textContent = data.total_tree_nodes ?? 0;
+
+        await loadTree();
+        await loadStatistics();
+
+    } catch (error) {
+
+        showMessage(error.message, true);
+
+    } finally {
+
+        scanButton.disabled = false;
+
+        scanButton.innerHTML =
+            '<i class="fa-solid fa-magnifying-glass mr-2"></i> Scan Folder';
+    }
+}
+
+
+document.getElementById("expand-all").addEventListener("click", () => {
+    document.querySelectorAll(".tree-children").forEach(element => {
+        element.classList.remove("collapsed");
+    });
+
+    document.querySelectorAll(".tree-toggle").forEach(element => {
+        if (element.textContent.trim()) {
+            element.textContent = "▼";
+        }
+    });
+});
+
+
+document.getElementById("collapse-all").addEventListener("click", () => {
+    document.querySelectorAll(".tree-children").forEach(element => {
+        element.classList.add("collapsed");
+    });
+
+    document.querySelectorAll(".tree-toggle").forEach(element => {
+        if (element.textContent.trim()) {
+            element.textContent = "▶";
+        }
+    });
+});
+
+
+scanButton.addEventListener("click", scanFolder);
+
+
+directoryInput.addEventListener("keydown", event => {
+    if (event.key === "Enter") {
+        scanFolder();
+    }
+});
+
+
+// Load existing scan information when opening the page.
+loadTree();
+loadStatistics();
+
+</script>
+
+</body>
+</html>

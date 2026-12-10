@@ -1,17 +1,18 @@
+
 <!DOCTYPE html>
 <html lang="en">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>File Explorer + Duplicate Finder</title>
+    <title>Dashboard | File Explorer + Duplicate Finder</title>
 
     <script src="https://cdn.tailwindcss.com"></script>
 
-    
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-<link rel="stylesheet" href="./css/style.css">
-<link rel="stylesheet" href="./css/vault.css">
+    <link rel="stylesheet"
+          href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
 
+    <link rel="stylesheet" href="./css/style.css">
+    <link rel="stylesheet" href="./css/vault.css">
 
     <style>
         body {
@@ -33,10 +34,11 @@
             display: flex;
             align-items: center;
             gap: 12px;
-            padding: 10px 12px;
-            border-radius: 6px;
+            padding: 11px 12px;
+            border-radius: 7px;
             color: #444;
             transition: .2s;
+            font-size: 14px;
         }
 
         .sidebar-link:hover,
@@ -45,8 +47,12 @@
             color: #0078d4;
         }
 
-        .file-row:hover {
-            background: #f0f6fc;
+        .dashboard-card {
+            transition: .2s;
+        }
+
+        .dashboard-card:hover {
+            transform: translateY(-3px);
         }
 
         ::-webkit-scrollbar {
@@ -57,11 +63,14 @@
             background: #c5d4e2;
             border-radius: 10px;
         }
+
+        .script-compatibility {
+            display: none !important;
+        }
     </style>
 </head>
 
 <body class="h-screen overflow-hidden">
-  
 
 <div class="flex h-full">
 
@@ -79,51 +88,70 @@
             </div>
         </div>
 
-        <button id="scan-btn"
-                class="blue-button w-full py-3 rounded-lg font-semibold flex items-center justify-center gap-2 mb-6">
+        <button
+            id="scan-btn"
+            type="button"
+            onclick="document.getElementById('directory-path').focus()"
+            class="blue-button w-full py-3 rounded-lg font-semibold flex items-center justify-center gap-2 mb-6">
+
             <i class="fa-solid fa-magnifying-glass"></i>
             Scan Folder
         </button>
 
+        <!-- NAVIGATION -->
         <nav class="space-y-2">
 
-            <a href="#" class="sidebar-link active">
+            <a href="/" class="sidebar-link active">
                 <i class="fa-solid fa-house w-5"></i>
                 Dashboard
             </a>
 
-            <a href="#folders-section" class="sidebar-link">
+            <a href="/my-files" class="sidebar-link">
                 <i class="fa-solid fa-folder w-5"></i>
                 My Files
             </a>
 
-            <a href="#files-section" class="sidebar-link">
+            <a href="/all-files" class="sidebar-link">
                 <i class="fa-solid fa-file-lines w-5"></i>
                 All Files
             </a>
 
-            <a href="#duplicates-section" class="sidebar-link">
+            <a href="/duplicates" class="sidebar-link">
                 <i class="fa-solid fa-copy w-5"></i>
                 Duplicate Files
             </a>
 
-            <a href="#storage-section" class="sidebar-link">
+            <a href="/storage" class="sidebar-link">
                 <i class="fa-solid fa-chart-pie w-5"></i>
                 Storage Analyzer
             </a>
 
+            <a href="/history" class="sidebar-link">
+                <i class="fa-solid fa-clock-rotate-left w-5"></i>
+                Scan History
+            </a>
+
+            <a href="/vault" class="sidebar-link">
+                <i class="fa-solid fa-lock w-5"></i>
+                Personal Vault
+            </a>
+
         </nav>
 
+        <!-- PROJECT INFORMATION -->
         <div class="mt-auto border-t border-gray-200 pt-4">
             <div class="bg-blue-50 rounded-lg p-3">
+
                 <div class="flex items-center gap-2 text-blue-700 font-semibold mb-2">
                     <i class="fa-solid fa-circle-info"></i>
                     Project Info
                 </div>
+
                 <p class="text-xs text-gray-600 leading-relaxed">
                     Organize your files and identify duplicate files using
                     N-ary Trees and SHA-256 Hashing.
                 </p>
+
             </div>
         </div>
 
@@ -133,26 +161,30 @@
     <!-- MAIN CONTENT -->
     <main class="flex-1 flex flex-col min-w-0 overflow-hidden">
 
-        <!-- TOP NAVIGATION -->
+        <!-- TOP HEADER -->
         <header class="h-16 bg-white border-b border-gray-200 flex items-center justify-between px-6 shrink-0">
 
             <div class="flex items-center gap-3">
-                <i class="fa-solid fa-hard-drive text-blue-600 text-lg"></i>
-                <h2 class="font-semibold text-lg">My Files</h2>
+                <i class="fa-solid fa-house text-blue-600 text-lg"></i>
+                <h2 class="font-semibold text-lg">Dashboard</h2>
             </div>
 
             <div class="flex items-center gap-4">
 
+                <!-- SEARCH -->
                 <div class="relative hidden sm:block">
                     <i class="fa-solid fa-magnifying-glass absolute left-3 top-3 text-gray-400"></i>
+
                     <input
                         id="search-input"
                         type="text"
+                        name="dashboard_file_search"
+                        autocomplete="off"
                         placeholder="Search files..."
                         class="border border-gray-300 rounded-lg pl-9 pr-4 py-2 text-sm w-64 focus:outline-none focus:border-blue-500">
                 </div>
 
-                <!-- LOGGED-IN USER PROFILE -->
+                <!-- USER PROFILE -->
                 <div class="flex items-center gap-3">
 
                     <div class="hidden sm:block text-right">
@@ -172,56 +204,16 @@
                         U
                     </div>
 
-                    <!-- Personal Vault Trigger Button -->
-<button 
-    id="vault-btn"
-    type="button"
-    onclick="openVaultModal()"
-    class="vault-btn h-9 px-3.5 rounded-lg text-sm font-semibold whitespace-nowrap shrink-0 flex items-center gap-2">
-    <i class="fa-solid fa-lock"></i>
-    <span>Personal Vault</span>
-</button>
+                    <button
+                        id="vault-btn"
+                        type="button"
+                        onclick="openVaultModal()"
+                        class="vault-btn h-9 px-3.5 rounded-lg text-sm font-semibold whitespace-nowrap shrink-0 flex items-center gap-2">
 
-<!-- Vault PIN & File Modal -->
-<div id="vault-modal" class="modal" style="display: none;">
-    <div class="modal-content">
-        <span class="close" onclick="closeVaultModal()">&times;</span>
-        <h2>Personal Vault</h2>
-        
-        <!-- PIN Verification & Reset Form -->
-        <div id="pin-section">
-            <p>Enter your 4-digit PIN to unlock:</p>
-            <input type="password" id="vault-pin-input" maxlength="4" placeholder="••••">
+                        <i class="fa-solid fa-lock"></i>
+                        <span>Personal Vault</span>
+                    </button>
 
-            <div id="vault-reset-fields" style="display: none; margin-top: 8px;">
-                <input
-                    type="password"
-                    id="vault-account-password"
-                    placeholder="Account password (to confirm reset)"
-                >
-            </div>
-
-            <button type="button" onclick="verifyVaultPin()">Unlock</button>
-            <button type="button" id="vault-reset-toggle-btn" onclick="toggleVaultResetMode()">
-                Forgot PIN? Reset it
-            </button>
-            <p id="pin-error" style="color: red;"></p>
-        </div>
-
-        <!-- Unlocked Content (Hidden initially) -->
-        <div id="vault-content" style="display: none;">
-            <h3>Secured Files</h3>
-            <ul id="vault-file-list"></ul>
-
-            <hr>
-            <h4>Upload to Vault</h4>
-            <input type="file" id="vault-file-input">
-            <button type="button" onclick="uploadToVault()">Secure File</button>
-        </div>
-    </div>
-</div>
-
-                    <!-- LOGOUT BUTTON -->
                     <button
                         id="logout-btn"
                         type="button"
@@ -229,46 +221,66 @@
 
                         <i class="fa-solid fa-right-from-bracket mr-1"></i>
                         Logout
-
                     </button>
 
                 </div>
-
             </div>
+
         </header>
 
 
-        <!-- SCROLLABLE CONTENT -->
+        <!-- DASHBOARD CONTENT -->
         <div class="flex-1 overflow-y-auto p-6">
 
-            <!-- WELCOME -->
-            <section class="mb-6">
-                <h2 class="text-2xl font-semibold">Welcome to File Explorer</h2>
+            <!-- WELCOME SECTION -->
+            <section class="mb-7">
+                <h2 class="text-2xl font-semibold">
+                    Welcome to File Explorer
+                </h2>
+
                 <p class="text-gray-500 mt-1">
-                    Browse your folders, manage files, and find duplicates.
+                    Manage your files, organize folders, and find duplicate files in one place.
                 </p>
             </section>
 
 
             <!-- SCAN FOLDER -->
-            <section class="bg-white border border-gray-200 rounded-xl p-5 mb-6">
+            <section class="bg-white border border-gray-200 rounded-xl p-5 mb-7">
 
                 <div class="flex items-center gap-2 mb-3">
-                    <i class="fa-solid fa-folder-tree text-blue-600"></i>
-                    <h3 class="font-semibold">Scan a Folder</h3>
+                    <i class="fa-solid fa-folder-tree text-blue-600 text-lg"></i>
+
+                    <h3 class="font-semibold">
+                        Scan a Folder
+                    </h3>
                 </div>
+
+                <p class="text-sm text-gray-500 mb-4">
+                    Enter a folder path to scan and analyze its files.
+                </p>
 
                 <div class="flex flex-col md:flex-row gap-3">
 
+                    <!-- FOLDER PATH INPUT -->
                     <input
                         id="directory-path"
                         type="text"
+                        name="scan_directory_path_input"
                         placeholder="Enter the folder path to scan..."
+                        autocomplete="new-password"
+                        autocapitalize="off"
+                        autocorrect="off"
+                        spellcheck="false"
+                        data-lpignore="true"
+                        readonly
+                        onfocus="this.removeAttribute('readonly')"
                         class="flex-1 border border-gray-300 rounded-lg px-4 py-3 text-sm focus:outline-none focus:border-blue-500">
 
                     <button
                         id="scan-btn-main"
+                        type="button"
                         class="blue-button rounded-lg px-6 py-3 font-semibold flex items-center justify-center gap-2">
+
                         <i class="fa-solid fa-magnifying-glass"></i>
                         Start Scan
                     </button>
@@ -283,99 +295,118 @@
 
 
             <!-- STATISTICS -->
-            <section class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4 mb-8">
+            <section class="mb-7">
 
-                <div class="bg-white border border-gray-200 rounded-xl p-5">
-                    <div class="flex justify-between items-center">
-                        <p class="text-sm text-gray-500">Total Files</p>
-                        <i class="fa-solid fa-file text-blue-600 text-lg"></i>
-                    </div>
-                    <h3 id="total-files" class="text-3xl font-bold mt-3">0</h3>
-                    <p class="text-xs text-gray-400 mt-1">Scanned files</p>
+                <div class="flex items-center justify-between mb-4">
+                    <h3 class="font-semibold text-lg">Overview</h3>
+
+                    <span class="text-xs text-gray-400">
+                        Scan statistics
+                    </span>
                 </div>
 
-                <div class="bg-white border border-gray-200 rounded-xl p-5">
-                    <div class="flex justify-between items-center">
-                        <p class="text-sm text-gray-500">Total Folders</p>
-                        <i class="fa-solid fa-folder text-amber-500 text-lg"></i>
-                    </div>
-                    <h3 id="total-folders" class="text-3xl font-bold mt-3">0</h3>
-                    <p class="text-xs text-gray-400 mt-1">Discovered folders</p>
-                </div>
+                <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
 
-                <div class="bg-white border border-gray-200 rounded-xl p-5">
-                    <div class="flex justify-between items-center">
-                        <p class="text-sm text-gray-500">Duplicate Groups</p>
-                        <i class="fa-solid fa-copy text-red-500 text-lg"></i>
-                    </div>
-                    <h3 id="total-duplicates" class="text-3xl font-bold mt-3">0</h3>
-                    <p class="text-xs text-gray-400 mt-1">Groups of identical files</p>
-                </div>
+                    <div class="dashboard-card bg-white border border-gray-200 rounded-xl p-5">
+                        <div class="flex justify-between items-center">
+                            <p class="text-sm text-gray-500">Total Files</p>
+                            <i class="fa-solid fa-file text-blue-600 text-lg"></i>
+                        </div>
 
-                <div class="bg-white border border-gray-200 rounded-xl p-5">
-                    <div class="flex justify-between items-center">
-                        <p class="text-sm text-gray-500">Tree Nodes</p>
-                        <i class="fa-solid fa-diagram-project text-green-600 text-lg"></i>
-                    </div>
-                    <h3 id="total-nodes" class="text-3xl font-bold mt-3">0</h3>
-                    <p class="text-xs text-gray-400 mt-1">N-ary Tree nodes</p>
-                </div>
+                        <h3 id="total-files" class="text-3xl font-bold mt-3">0</h3>
 
+                        <p class="text-xs text-gray-400 mt-1">Scanned files</p>
+                    </div>
+
+                    <div class="dashboard-card bg-white border border-gray-200 rounded-xl p-5">
+                        <div class="flex justify-between items-center">
+                            <p class="text-sm text-gray-500">Total Folders</p>
+                            <i class="fa-solid fa-folder text-amber-500 text-lg"></i>
+                        </div>
+
+                        <h3 id="total-folders" class="text-3xl font-bold mt-3">0</h3>
+
+                        <p class="text-xs text-gray-400 mt-1">Discovered folders</p>
+                    </div>
+
+                    <div class="dashboard-card bg-white border border-gray-200 rounded-xl p-5">
+                        <div class="flex justify-between items-center">
+                            <p class="text-sm text-gray-500">Duplicate Groups</p>
+                            <i class="fa-solid fa-copy text-red-500 text-lg"></i>
+                        </div>
+
+                        <h3 id="total-duplicates" class="text-3xl font-bold mt-3">0</h3>
+
+                        <p class="text-xs text-gray-400 mt-1">Groups of identical files</p>
+                    </div>
+
+                    <div class="dashboard-card bg-white border border-gray-200 rounded-xl p-5">
+                        <div class="flex justify-between items-center">
+                            <p class="text-sm text-gray-500">Tree Nodes</p>
+                            <i class="fa-solid fa-diagram-project text-green-600 text-lg"></i>
+                        </div>
+
+                        <h3 id="total-nodes" class="text-3xl font-bold mt-3">0</h3>
+
+                        <p class="text-xs text-gray-400 mt-1">N-ary Tree nodes</p>
+                    </div>
+
+                </div>
             </section>
 
 
-            <!-- STORAGE ANALYZER -->
-            <section id="storage-section" class="mb-8">
+            <!-- STORAGE SUMMARY -->
+            <section class="mb-7">
 
-                <div class="flex items-center gap-2 mb-4">
-                    <i class="fa-solid fa-chart-pie text-blue-600"></i>
-                    <h3 class="font-semibold text-lg">Storage Analyzer</h3>
+                <div class="flex justify-between items-center mb-4">
+                    <h3 class="font-semibold text-lg">Storage Summary</h3>
+
+                    <a href="/storage" class="text-sm text-blue-600 hover:underline">
+                        View Details
+                        <i class="fa-solid fa-arrow-right ml-1"></i>
+                    </a>
                 </div>
 
                 <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
 
-                    <!-- TOTAL STORAGE -->
                     <div class="bg-white border border-gray-200 rounded-xl p-5">
                         <div class="flex justify-between items-center">
                             <p class="text-sm text-gray-500">Total Storage Used</p>
-                            <i class="fa-solid fa-hard-drive text-blue-600 text-lg"></i>
+                            <i class="fa-solid fa-hard-drive text-blue-600"></i>
                         </div>
 
-                        <h3 id="total-storage"
-                            class="text-2xl font-bold mt-3">0 Bytes</h3>
+                        <h3 id="total-storage" class="text-2xl font-bold mt-3">0 Bytes</h3>
 
                         <p class="text-xs text-gray-400 mt-1">
                             Combined size of scanned files
                         </p>
                     </div>
 
-                    <!-- DUPLICATE STORAGE -->
                     <div class="bg-white border border-gray-200 rounded-xl p-5">
                         <div class="flex justify-between items-center">
                             <p class="text-sm text-gray-500">Duplicate Storage</p>
-                            <i class="fa-solid fa-copy text-red-500 text-lg"></i>
+                            <i class="fa-solid fa-copy text-red-500"></i>
                         </div>
 
-                        <h3 id="duplicate-storage"
-                            class="text-2xl font-bold mt-3">0 Bytes</h3>
+                        <h3 id="duplicate-storage" class="text-2xl font-bold mt-3">0 Bytes</h3>
 
                         <p class="text-xs text-gray-400 mt-1">
                             Space occupied by extra copies
                         </p>
                     </div>
 
-                    <!-- POTENTIAL SAVINGS -->
                     <div class="bg-white border border-gray-200 rounded-xl p-5">
                         <div class="flex justify-between items-center">
                             <p class="text-sm text-gray-500">Potential Savings</p>
-                            <i class="fa-solid fa-circle-check text-green-600 text-lg"></i>
+                            <i class="fa-solid fa-circle-check text-green-600"></i>
                         </div>
 
-                        <h3 id="potential-savings"
-                            class="text-2xl font-bold mt-3 text-green-600">0 Bytes</h3>
+                        <h3 id="potential-savings" class="text-2xl font-bold mt-3 text-green-600">
+                            0 Bytes
+                        </h3>
 
                         <p class="text-xs text-gray-400 mt-1">
-                            Estimated space recoverable from duplicates
+                            Estimated recoverable storage
                         </p>
                     </div>
 
@@ -385,13 +416,17 @@
 
                     <div class="flex justify-between items-center mb-3">
                         <h4 class="font-semibold">Storage Overview</h4>
-                        <span class="text-xs text-gray-400">After folder scan</span>
+
+                        <span class="text-xs text-gray-400">
+                            After folder scan
+                        </span>
                     </div>
 
                     <div class="w-full bg-gray-100 rounded-full h-3 overflow-hidden">
-                        <div id="storage-bar"
-                             class="bg-blue-600 h-3 rounded-full"
-                             style="width: 0%">
+                        <div
+                            id="storage-bar"
+                            class="bg-blue-600 h-3 rounded-full"
+                            style="width: 0%">
                         </div>
                     </div>
 
@@ -400,206 +435,243 @@
                     </p>
 
                 </div>
-
             </section>
 
 
-            <!-- FOLDERS -->
-            <section id="folders-section" class="mb-8">
+            <!-- QUICK ACCESS -->
+            <section class="mb-7">
 
-                <div class="flex justify-between items-center mb-4">
-                    <h3 class="font-semibold text-lg">Folders</h3>
-                    <span class="text-sm text-gray-500">Your directory structure</span>
+                <h3 class="font-semibold text-lg mb-4">Quick Access</h3>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4">
+
+                    <a href="/my-files" class="dashboard-card bg-white border border-gray-200 rounded-xl p-5 hover:border-blue-400">
+                        <div class="w-11 h-11 rounded-lg bg-blue-50 text-blue-600 flex items-center justify-center mb-4">
+                            <i class="fa-solid fa-folder-open text-xl"></i>
+                        </div>
+
+                        <h4 class="font-semibold">My Files</h4>
+
+                        <p class="text-sm text-gray-500 mt-1">
+                            Browse folders and view your N-ary Tree structure.
+                        </p>
+
+                        <p class="text-blue-600 text-sm font-semibold mt-4">
+                            Open My Files
+                            <i class="fa-solid fa-arrow-right ml-1"></i>
+                        </p>
+                    </a>
+
+                    <a href="/all-files" class="dashboard-card bg-white border border-gray-200 rounded-xl p-5 hover:border-blue-400">
+                        <div class="w-11 h-11 rounded-lg bg-green-50 text-green-600 flex items-center justify-center mb-4">
+                            <i class="fa-solid fa-file-lines text-xl"></i>
+                        </div>
+
+                        <h4 class="font-semibold">All Files</h4>
+
+                        <p class="text-sm text-gray-500 mt-1">
+                            Search, filter, and view your scanned files.
+                        </p>
+
+                        <p class="text-blue-600 text-sm font-semibold mt-4">
+                            View All Files
+                            <i class="fa-solid fa-arrow-right ml-1"></i>
+                        </p>
+                    </a>
+
+                    <a href="/duplicates" class="dashboard-card bg-white border border-gray-200 rounded-xl p-5 hover:border-blue-400">
+                        <div class="w-11 h-11 rounded-lg bg-red-50 text-red-600 flex items-center justify-center mb-4">
+                            <i class="fa-solid fa-copy text-xl"></i>
+                        </div>
+
+                        <h4 class="font-semibold">Duplicate Finder</h4>
+
+                        <p class="text-sm text-gray-500 mt-1">
+                            Identify identical files and review duplicate groups.
+                        </p>
+
+                        <p class="text-blue-600 text-sm font-semibold mt-4">
+                            Find Duplicates
+                            <i class="fa-solid fa-arrow-right ml-1"></i>
+                        </p>
+                    </a>
+
+                    <a href="/storage" class="dashboard-card bg-white border border-gray-200 rounded-xl p-5 hover:border-blue-400">
+                        <div class="w-11 h-11 rounded-lg bg-purple-50 text-purple-600 flex items-center justify-center mb-4">
+                            <i class="fa-solid fa-chart-pie text-xl"></i>
+                        </div>
+
+                        <h4 class="font-semibold">Storage Analyzer</h4>
+
+                        <p class="text-sm text-gray-500 mt-1">
+                            Analyze storage usage and potential savings.
+                        </p>
+
+                        <p class="text-blue-600 text-sm font-semibold mt-4">
+                            Analyze Storage
+                            <i class="fa-solid fa-arrow-right ml-1"></i>
+                        </p>
+                    </a>
+
+                    <a href="/history" class="dashboard-card bg-white border border-gray-200 rounded-xl p-5 hover:border-blue-400">
+                        <div class="w-11 h-11 rounded-lg bg-amber-50 text-amber-600 flex items-center justify-center mb-4">
+                            <i class="fa-solid fa-clock-rotate-left text-xl"></i>
+                        </div>
+
+                        <h4 class="font-semibold">Scan History</h4>
+
+                        <p class="text-sm text-gray-500 mt-1">
+                            Review previous scan records.
+                        </p>
+
+                        <p class="text-blue-600 text-sm font-semibold mt-4">
+                            View History
+                            <i class="fa-solid fa-arrow-right ml-1"></i>
+                        </p>
+                    </a>
+
+                    <a href="/vault" class="dashboard-card bg-white border border-gray-200 rounded-xl p-5 hover:border-blue-400">
+                        <div class="w-11 h-11 rounded-lg bg-gray-100 text-gray-700 flex items-center justify-center mb-4">
+                            <i class="fa-solid fa-lock text-xl"></i>
+                        </div>
+
+                        <h4 class="font-semibold">Personal Vault</h4>
+
+                        <p class="text-sm text-gray-500 mt-1">
+                            Access your PIN-protected secured files.
+                        </p>
+
+                        <p class="text-blue-600 text-sm font-semibold mt-4">
+                            Open Vault
+                            <i class="fa-solid fa-arrow-right ml-1"></i>
+                        </p>
+                    </a>
+
                 </div>
+            </section>
 
-                <div id="folders-container"
-                     class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
 
-                    <div class="bg-white border border-gray-200 rounded-xl p-5 text-center text-gray-400">
-                        <i class="fa-solid fa-folder-open text-3xl mb-3 text-blue-400"></i>
-                        <p class="text-sm">Scan a folder to view its contents.</p>
+            <!-- PROJECT INFORMATION -->
+            <section class="bg-blue-50 border border-blue-100 rounded-xl p-5">
+
+                <div class="flex items-start gap-3">
+
+                    <div class="text-blue-600 text-xl mt-1">
+                        <i class="fa-solid fa-lightbulb"></i>
+                    </div>
+
+                    <div>
+                        <h3 class="font-semibold text-blue-800">
+                            About This Project
+                        </h3>
+
+                        <p class="text-sm text-blue-700 mt-1 leading-relaxed">
+                            File Explorer + Duplicate Finder helps users organize
+                            scanned folders through an N-ary Tree data structure
+                            and identify duplicate files using SHA-256 hashing.
+                        </p>
                     </div>
 
                 </div>
-
             </section>
 
-
-            <!-- ALL FILES -->
-            <section id="files-section" class="mb-8">
-
-                <div class="flex justify-between items-center mb-4">
-                    <h3 class="font-semibold text-lg">All Files</h3>
-                    <span id="file-count-label" class="text-sm text-gray-500">0 items</span>
-                </div>
-
-                <div class="bg-white border border-gray-200 rounded-xl overflow-x-auto">
-
-                    <table class="w-full text-left min-w-[600px]">
-
-                        <thead class="bg-gray-50 border-b border-gray-200">
-                            <tr class="text-xs text-gray-500 uppercase">
-                                <th class="px-5 py-4 font-semibold">File Name</th>
-                                <th class="px-5 py-4 font-semibold">File Type</th>
-                                <th class="px-5 py-4 font-semibold">Size</th>
-                                <th class="px-5 py-4 font-semibold">Location</th>
-                            </tr>
-                        </thead>
-            
-                <!-- SPECIFIC FILE, EXTENSION & SIZE SEARCHER -->
-
-<div class="bg-white border border-gray-200 rounded-xl p-4 mb-4">
-    <div class="flex flex-col lg:flex-row gap-3">
-        <div class="relative flex-1">
-            <i class="fa-solid fa-filter absolute left-3.5 top-3 text-gray-400 text-sm"></i>
-            <input
-                id="file-search-input"
-                type="text"
-                placeholder="Search name, ext (.pdf, .png, .docx), or size (e.g. >50mb, <2gb, 10mb-500mb)..."
-                class="w-full border border-gray-300 rounded-lg pl-9 pr-4 py-2 text-sm focus:outline-none focus:border-blue-500">
         </div>
+    </main>
+</div>
 
-        <div class="flex flex-wrap items-center gap-2">
-            <select id="file-type-filter" class="border border-gray-300 rounded-lg px-3 py-2 text-sm bg-white focus:outline-none focus:border-blue-500">
-                <option value="all">All Types</option>
-                <option value="pdf">PDF (.pdf)</option>
-                <option value="png,jpg,jpeg,gif,webp">Images (.png, .jpg...)</option>
-                <option value="doc,docx,txt,rtf,odt">Docs (.doc, .docx, .txt)</option>
-            </select>
 
-            <select id="file-size-filter" class="border border-gray-300 rounded-lg px-3 py-2 text-sm bg-white focus:outline-none focus:border-blue-500">
-                <option value="all">Any Size</option>
-                <option value="lt:1mb">&lt; 1 MB</option>
-                <option value="range:1mb-100mb">1 MB – 100 MB</option>
-                <option value="gt:100mb">&gt; 100 MB</option>
-                <option value="gt:1gb">&gt; 1 GB</option>
-            </select>
+<!-- PERSONAL VAULT MODAL -->
+<div id="vault-modal" class="modal" style="display: none;">
+
+    <div class="modal-content">
+
+        <span class="close" onclick="closeVaultModal()">&times;</span>
+
+        <h2>Personal Vault</h2>
+
+        <div id="pin-section">
+
+            <p>Enter your 4-digit PIN to unlock:</p>
+
+            <input
+                type="password"
+                id="vault-pin-input"
+                maxlength="4"
+                autocomplete="off"
+                placeholder="••••">
+
+            <div id="vault-reset-fields" style="display: none; margin-top: 8px;">
+
+                <input
+                    type="password"
+                    id="vault-account-password"
+                    autocomplete="current-password"
+                    placeholder="Account password (to confirm reset)">
+
+            </div>
+
+            <button type="button" onclick="verifyVaultPin()">
+                Unlock
+            </button>
 
             <button
-                id="clear-file-filters-btn"
                 type="button"
-                class="px-3 py-2 text-sm border border-gray-300 rounded-lg text-gray-600 hover:bg-gray-50 transition">
-                Reset
+                id="vault-reset-toggle-btn"
+                onclick="toggleVaultResetMode()">
+                Forgot PIN? Reset it
             </button>
+
+            <p id="pin-error" style="color: red;"></p>
+
         </div>
+
+        <div id="vault-content" style="display: none;">
+
+            <h3>Secured Files</h3>
+
+            <ul id="vault-file-list"></ul>
+
+            <hr>
+
+            <h4>Upload to Vault</h4>
+
+            <input type="file" id="vault-file-input">
+
+            <button type="button" onclick="uploadToVault()">
+                Secure File
+            </button>
+
+        </div>
+
     </div>
 </div>
-                    <table class="w-full text-left min-w-[600px]">
-                        
-                        <tbody id="files-table-body" class="divide-y divide-gray-100">
-
-                            <tr>
-                                <td colspan="4" class="text-center text-gray-400 py-10">
-                                    No files to display. Scan a folder first.
-                                </td>
-                            </tr>
-
-                        </tbody>
-
-                    </table>
-
-                </div>
-
-            </section>
 
 
-         <!-- DUPLICATE FILES -->
-            <section id="duplicates-section" class="mb-8">
+<!-- HIDDEN COMPATIBILITY ELEMENTS -->
+<div class="script-compatibility">
 
-                <div class="flex items-center gap-2 mb-4">
-                    <i class="fa-solid fa-copy text-red-500"></i>
-                    <h3 class="font-semibold text-lg">Duplicate Files</h3>
-                </div>
+    <span id="file-count-label">0 items</span>
 
-                <!-- DUPLICATE FILES SEARCHER & FILTERS -->
-                <div class="bg-white border border-gray-200 rounded-xl p-4 mb-4 flex flex-wrap items-center gap-3">
-                    <div class="flex-1 min-w-[220px] relative">
-                        <input
-                            id="dup-search-input"
-                            type="text"
-                            placeholder="Search duplicate name, path, or ext (.pdf, .png, .mp4)..."
-                            class="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
-                        />
-                    </div>
+    <div id="folders-container"></div>
 
-                    <select
-                        id="dup-type-filter"
-                        class="px-3 py-2 border border-gray-300 rounded-lg text-sm bg-white"
-                    >
-                        <option value="all">All Types</option>
-                        <option value="image">Images</option>
-                        <option value="video">Videos</option>
-                        <option value="document">Documents</option>
-                        <option value="archive">Archives</option>
-                        <option value="other">Other</option>
-                    </select>
+    <table>
+        <tbody id="files-table-body"></tbody>
+    </table>
 
-                    <select
-                        id="dup-size-filter"
-                        class="px-3 py-2 border border-gray-300 rounded-lg text-sm bg-white"
-                    >
-                        <option value="all">Any Size</option>
-                        <option value="small">&lt; 1 MB</option>
-                        <option value="medium">1 MB – 100 MB</option>
-                        <option value="large">&gt; 100 MB</option>
-                    </select>
+    <div id="duplicates-container"></div>
 
-                    <button
-                        id="dup-reset-btn"
-                        type="button"
-                        class="px-4 py-2 border border-gray-300 rounded-lg text-sm font-medium text-gray-700 hover:bg-gray-50"
-                    >
-                        Reset
-                    </button>
-                </div>
-
-                <div id="duplicates-container"
-                     class="bg-white border border-gray-200 rounded-xl p-5">
-
-                    <div class="text-center text-gray-400 py-6">
-                        <i class="fa-solid fa-shield-halved text-3xl mb-3"></i>
-                        <p>No duplicate results yet.</p>
-                        <p class="text-xs mt-1">Scan a folder to find identical files.</p>
-                    </div>
-
-                </div>
-
-            </section>
-
-            <!-- N-ARY TREE -->
-            <section id="tree-section" class="mb-8">
-
-                <div class="flex items-center gap-2 mb-4">
-                    <i class="fa-solid fa-diagram-project text-blue-600"></i>
-                    <h3 class="font-semibold text-lg">Folder Structure (N-ary Tree)</h3>
-                </div>
-
-                <div id="tree-container"
-                     class="bg-white border border-gray-200 rounded-xl p-5 overflow-x-auto">
-
-                    <p class="text-gray-400 text-sm">
-                        The folder tree will appear here after scanning.
-                    </p>
-
-                </div>
-
-            </section>
-
-        </div>
-
-    </main>
+    <div id="tree-container"></div>
 
 </div>
 
 
-
-
-
-<!-- LOAD USER PROFILE AND HANDLE LOGOUT -->
+<!-- USER PROFILE AND LOGOUT -->
 <script>
 
 async function loadUserProfile() {
+
     try {
+
         const response = await fetch("/api/auth/me", {
             credentials: "same-origin"
         });
@@ -616,6 +688,7 @@ async function loadUserProfile() {
         const result = await response.json();
 
         if (result.success && result.user) {
+
             const user = result.user;
 
             document.getElementById("user-name").textContent =
@@ -629,15 +702,19 @@ async function loadUserProfile() {
 
             document.getElementById("user-avatar").title =
                 user.name + " (" + user.email + ")";
+
         }
 
     } catch (error) {
+
         console.error("Failed to load user profile:", error);
+
     }
+
 }
 
 
-// LOGOUT FUNCTION
+// LOGOUT
 document.getElementById("logout-btn").addEventListener("click", async function() {
 
     const confirmLogout = confirm("Are you sure you want to log out?");
@@ -652,6 +729,7 @@ document.getElementById("logout-btn").addEventListener("click", async function()
     logoutButton.textContent = "Logging out...";
 
     try {
+
         const response = await fetch("/api/auth/logout", {
             method: "POST",
             credentials: "same-origin"
@@ -660,20 +738,28 @@ document.getElementById("logout-btn").addEventListener("click", async function()
         const result = await response.json();
 
         if (response.ok && result.success) {
+
             window.location.href = "/login";
+
         } else {
+
             throw new Error(result.message || "Unable to log out.");
+
         }
 
     } catch (error) {
+
         console.error("Logout error:", error);
 
         alert("Unable to log out. Please try again.");
 
         logoutButton.disabled = false;
+
         logoutButton.innerHTML =
             '<i class="fa-solid fa-right-from-bracket mr-1"></i> Logout';
+
     }
+
 });
 
 
@@ -681,6 +767,8 @@ document.getElementById("logout-btn").addEventListener("click", async function()
 loadUserProfile();
 
 </script>
-  <script src="./js/script.js"></script>
+
+<script src="./js/script.js"></script>
+
 </body>
 </html>

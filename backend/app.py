@@ -1,3 +1,4 @@
+
 import os
 import re
 import sqlite3
@@ -8,9 +9,6 @@ from datetime import timedelta
 from email.message import EmailMessage
 from functools import wraps
 from pathlib import Path
-
-from backend.personal_vault import PersonalVault
-vault = PersonalVault(vault_dir="secure_vault")
 
 from flask import (
     Flask,
@@ -26,6 +24,7 @@ from werkzeug.security import (
 )
 
 from backend.file_manager import scan_directory
+from backend.personal_vault import PersonalVault
 
 from backend.database import (
     initialize_database,
@@ -37,6 +36,7 @@ from backend.database import (
     get_all_files,
     get_all_folders,
     get_duplicate_files,
+    get_scan_history,
     create_password_reset_token,
     get_valid_password_reset_token,
     update_user_password
@@ -81,6 +81,9 @@ app.config["SESSION_COOKIE_SECURE"] = (
 
 # Store each user's latest tree separately.
 latest_trees = {}
+
+# Personal Vault instance.
+vault = PersonalVault(vault_dir="secure_vault")
 
 # Initialize database.
 initialize_database()
@@ -181,20 +184,25 @@ def send_password_reset_email(email, reset_link):
 
 def is_skipped_path(path: Path) -> bool:
     """Return True if any path segment is hidden or in SKIP_NAMES."""
+
     for part in path.parts:
         low = part.lower()
+
         if low in SKIP_NAMES:
             return True
+
         if part.startswith(".") and part not in {".", ".."}:
             return True
+
     return False
 
 
 def resolve_target_path(raw_path: str) -> str:
     """
-    Resolve a full path, short folder name (e.g. 'Downloads'),
-    or file path into an existing directory on the user's computer.
+    Resolve a full path, short folder name, or file path
+    into an existing directory on the server.
     """
+
     home = Path.home()
     cleaned = (raw_path or "").strip().strip('"').strip("'")
 
@@ -206,8 +214,12 @@ def resolve_target_path(raw_path: str) -> str:
 
     if expanded.exists():
         target = expanded.parent if expanded.is_file() else expanded
+
         if is_skipped_path(target):
-            raise PermissionError("Scanning system, hidden, or AppData folders is disabled.")
+            raise PermissionError(
+                "Scanning system, hidden, or AppData folders is disabled."
+            )
+
         return str(target)
 
     search_roots = [
@@ -223,14 +235,20 @@ def resolve_target_path(raw_path: str) -> str:
 
     for root in search_roots:
         candidate = root / cleaned
+
         if candidate.exists():
             target = candidate.parent if candidate.is_file() else candidate
+
             if is_skipped_path(target):
-                raise PermissionError("Scanning system, hidden, or AppData folders is disabled.")
+                raise PermissionError(
+                    "Scanning system, hidden, or AppData folders is disabled."
+                )
+
             return str(target)
 
     raise FileNotFoundError(
-        f"Could not find '{cleaned}' in your PC's Home, Desktop, Documents, or Downloads."
+        f"Could not find '{cleaned}' in your PC's Home, Desktop, "
+        "Documents, or Downloads."
     )
 
 
@@ -277,6 +295,48 @@ def reset_password_page():
 
     return send_from_directory(FRONTEND_FOLDER, "reset_password.html")
 
+
+# ==========================================
+# PROTECTED FEATURE PAGES
+# ==========================================
+
+def serve_protected_page(filename):
+    """Show the login page if the user is not authenticated."""
+
+    if not get_current_user():
+        return send_from_directory(FRONTEND_FOLDER, "login.html")
+
+    return send_from_directory(FRONTEND_FOLDER, filename)
+
+
+@app.route("/my-files")
+def my_files_page():
+    return serve_protected_page("explorer.html")
+
+
+@app.route("/all-files")
+def all_files_page():
+    return serve_protected_page("files.html")
+
+
+@app.route("/duplicates")
+def duplicates_page():
+    return serve_protected_page("duplicates.html")
+
+
+@app.route("/storage")
+def storage_page():
+    return serve_protected_page("storage.html")
+
+
+@app.route("/history")
+def history_page():
+    return serve_protected_page("history.html")
+
+
+# ==========================================
+# STATIC FILE ROUTES
+# ==========================================
 
 @app.route("/js/<path:filename>")
 def javascript_files(filename):
@@ -335,7 +395,6 @@ def signup():
 
     try:
         password_hash = generate_password_hash(password)
-
         user_id = create_user(name, email, password_hash)
 
         if not user_id:
@@ -449,7 +508,6 @@ def forgot_password():
 
     user = get_user_by_email(email)
 
-    # Always return the same response whether the account exists or not.
     if not user:
         return jsonify({
             "success": True,
@@ -470,9 +528,7 @@ def forgot_password():
             request.host_url.rstrip("/")
         ).rstrip("/")
 
-        reset_link = (
-            f"{base_url}/reset-password?token={token}"
-        )
+        reset_link = f"{base_url}/reset-password?token={token}"
 
         email_sent = send_password_reset_email(
             user["email"],
@@ -527,7 +583,6 @@ def reset_password():
 
     try:
         password_hash = generate_password_hash(new_password)
-
         updated = update_user_password(user_id, password_hash)
 
         if not updated:
@@ -536,7 +591,6 @@ def reset_password():
                 "message": "Could not update your password. Please try again."
             }), 400
 
-        # Remove any existing login session.
         session.clear()
 
         return jsonify({
@@ -661,13 +715,40 @@ def tree():
 
 
 # ==========================================
+# SCAN HISTORY API
+# ==========================================
+
+@app.route("/api/history", methods=["GET"])
+@login_required
+def scan_history():
+    """Return the logged-in user's latest scan records."""
+
+    user_id = session["user_id"]
+
+    try:
+        history = get_scan_history(user_id, limit=100)
+
+        return jsonify({
+            "success": True,
+            "history": history
+        }), 200
+
+    except Exception:
+        app.logger.exception("Scan history loading error")
+
+        return jsonify({
+            "success": False,
+            "message": "Could not load scan history."
+        }), 500
+
+
+# ==========================================
 # PERSONAL VAULT ROUTES
 # ==========================================
 
 @app.route("/api/vault/status", methods=["GET"])
 @login_required
 def vault_status():
-    """Check whether a custom Vault PIN has been set yet."""
     return jsonify({
         "success": True,
         "has_pin": vault.has_pin()
@@ -677,30 +758,49 @@ def vault_status():
 @app.route("/api/vault/set-pin", methods=["POST"])
 @login_required
 def vault_set_pin():
-    """Allow a user to set their own Vault PIN if none exists yet."""
     data = request.get_json(silent=True) or request.form or {}
     pin = (data.get("pin") or "").strip()
 
     if not pin:
-        return jsonify({"success": False, "error": "Please enter a PIN."}), 400
+        return jsonify({
+            "success": False,
+            "error": "Please enter a PIN."
+        }), 400
 
     try:
         result = vault.set_pin(pin)
-        return jsonify({"success": True, **result}), 200
-    except ValueError as e:
-        return jsonify({"success": False, "error": str(e)}), 400
-    except PermissionError as e:
-        return jsonify({"success": False, "error": str(e)}), 403
-    except Exception as e:
+
+        return jsonify({
+            "success": True,
+            **result
+        }), 200
+
+    except ValueError as error:
+        return jsonify({
+            "success": False,
+            "error": str(error)
+        }), 400
+
+    except PermissionError as error:
+        return jsonify({
+            "success": False,
+            "error": str(error)
+        }), 403
+
+    except Exception:
         app.logger.exception("Vault set PIN error")
-        return jsonify({"success": False, "error": str(e)}), 500
+
+        return jsonify({
+            "success": False,
+            "error": "Could not set the Vault PIN."
+        }), 500
 
 
 @app.route("/api/vault/reset-pin", methods=["POST"])
 @login_required
 def vault_reset_pin():
-    """Reset the Vault PIN after verifying the logged-in user's account password."""
     data = request.get_json(silent=True) or request.form or {}
+
     account_password = data.get("account_password", "")
     new_pin = (data.get("new_pin") or "").strip()
 
@@ -716,9 +816,12 @@ def vault_reset_pin():
             "error": "Please enter a new PIN."
         }), 400
 
-    # Retrieve the user including password_hash for account verification.
     user = get_user_by_id_with_password(session.get("user_id"))
-    if not user or not check_password_hash(user["password_hash"], account_password):
+
+    if not user or not check_password_hash(
+        user["password_hash"],
+        account_password
+    ):
         return jsonify({
             "success": False,
             "error": "Incorrect account password."
@@ -726,58 +829,112 @@ def vault_reset_pin():
 
     try:
         result = vault.reset_pin(new_pin)
-        return jsonify({"success": True, **result}), 200
-    except ValueError as e:
-        return jsonify({"success": False, "error": str(e)}), 400
-    except Exception as e:
+
+        return jsonify({
+            "success": True,
+            **result
+        }), 200
+
+    except ValueError as error:
+        return jsonify({
+            "success": False,
+            "error": str(error)
+        }), 400
+
+    except Exception:
         app.logger.exception("Vault reset PIN error")
-        return jsonify({"success": False, "error": str(e)}), 500
+
+        return jsonify({
+            "success": False,
+            "error": "Could not reset the Vault PIN."
+        }), 500
 
 
 @app.route("/api/vault/files", methods=["POST"])
 @login_required
 def vault_list():
-    """Endpoint to view files inside the vault by providing the correct PIN."""
     data = request.get_json(silent=True) or request.form or {}
     pin = data.get("pin")
 
     if not pin:
-        return jsonify({"success": False, "error": "Vault PIN is required."}), 400
+        return jsonify({
+            "success": False,
+            "error": "Vault PIN is required."
+        }), 400
 
     try:
         files = vault.list_vault_files(pin)
-        return jsonify({"success": True, "status": "success", "files": files}), 200
-    except PermissionError as e:
-        return jsonify({"success": False, "error": str(e)}), 403
-    except Exception as e:
+
+        return jsonify({
+            "success": True,
+            "status": "success",
+            "files": files
+        }), 200
+
+    except PermissionError as error:
+        return jsonify({
+            "success": False,
+            "error": str(error)
+        }), 403
+
+    except Exception:
         app.logger.exception("Vault list error")
-        return jsonify({"success": False, "error": str(e)}), 500
+
+        return jsonify({
+            "success": False,
+            "error": "Could not load Vault files."
+        }), 500
 
 
 @app.route("/api/vault/delete", methods=["POST"])
 @login_required
 def vault_delete():
-    """Delete one secured vault file after verifying the Vault PIN."""
     data = request.get_json(silent=True) or request.form or {}
+
     pin = data.get("pin")
     filename = data.get("filename")
 
     if not isinstance(pin, str) or not pin:
-        return jsonify({"success": False, "error": "Vault PIN is required."}), 400
+        return jsonify({
+            "success": False,
+            "error": "Vault PIN is required."
+        }), 400
+
     if not isinstance(filename, str) or not filename.strip():
-        return jsonify({"success": False, "error": "Please select a file to delete."}), 400
+        return jsonify({
+            "success": False,
+            "error": "Please select a file to delete."
+        }), 400
 
     try:
         result = vault.delete_file(filename, pin)
-        return jsonify({"success": True, **result}), 200
-    except PermissionError as e:
-        return jsonify({"success": False, "error": str(e)}), 403
-    except FileNotFoundError as e:
-        return jsonify({"success": False, "error": str(e)}), 404
-    except ValueError as e:
-        return jsonify({"success": False, "error": str(e)}), 400
+
+        return jsonify({
+            "success": True,
+            **result
+        }), 200
+
+    except PermissionError as error:
+        return jsonify({
+            "success": False,
+            "error": str(error)
+        }), 403
+
+    except FileNotFoundError as error:
+        return jsonify({
+            "success": False,
+            "error": str(error)
+        }), 404
+
+    except ValueError as error:
+        return jsonify({
+            "success": False,
+            "error": str(error)
+        }), 400
+
     except Exception:
         app.logger.exception("Vault delete error")
+
         return jsonify({
             "success": False,
             "error": "Could not delete the secured file. Please try again."
@@ -787,24 +944,42 @@ def vault_delete():
 @app.route("/api/vault/upload", methods=["POST"])
 @login_required
 def vault_upload():
-    """Endpoint to securely upload files into the vault using a PIN."""
     if "file" not in request.files:
-        return jsonify({"success": False, "error": "No file uploaded."}), 400
+        return jsonify({
+            "success": False,
+            "error": "No file uploaded."
+        }), 400
 
     file_obj = request.files["file"]
     pin = request.form.get("pin")
 
     if not pin:
-        return jsonify({"success": False, "error": "Vault PIN is required."}), 400
+        return jsonify({
+            "success": False,
+            "error": "Vault PIN is required."
+        }), 400
 
     try:
         result = vault.store_file(file_obj, pin)
-        return jsonify({"success": True, **result}), 200
-    except PermissionError as e:
-        return jsonify({"success": False, "error": str(e)}), 403
-    except Exception as e:
+
+        return jsonify({
+            "success": True,
+            **result
+        }), 200
+
+    except PermissionError as error:
+        return jsonify({
+            "success": False,
+            "error": str(error)
+        }), 403
+
+    except Exception:
         app.logger.exception("Vault upload error")
-        return jsonify({"success": False, "error": str(e)}), 500
+
+        return jsonify({
+            "success": False,
+            "error": "Could not upload the secured file."
+        }), 500
 
 
 # ==========================================
@@ -812,4 +987,4 @@ def vault_upload():
 # ==========================================
 
 if __name__ == "__main__":
-    app.run(debug=True, port=5000) 
+    app.run(debug=True, port=5000)

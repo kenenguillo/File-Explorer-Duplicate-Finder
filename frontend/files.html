@@ -1,0 +1,650 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>All Files | File Explorer</title>
+
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet"
+          href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
+
+    <style>
+        body {
+            background: #f8fafc;
+            font-family: Arial, sans-serif;
+        }
+
+        .sidebar-link {
+            display: block;
+            padding: 12px;
+            border-radius: 8px;
+        }
+
+        .sidebar-link:hover {
+            background: #334155;
+        }
+
+        .active-link {
+            background: #2563eb;
+        }
+
+        .file-name {
+            overflow-wrap: anywhere;
+        }
+
+        .hash-text {
+            max-width: 230px;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+            display: block;
+        }
+    </style>
+</head>
+
+<body>
+
+<div class="min-h-screen flex">
+
+    <!-- SIDEBAR -->
+    <aside class="w-64 bg-slate-900 text-white p-6 hidden md:block">
+
+        <h1 class="text-xl font-bold mb-10">
+            <i class="fa-solid fa-folder-open text-blue-400 mr-2"></i>
+            File Explorer
+        </h1>
+
+        <nav class="space-y-2">
+
+            <a href="/" class="sidebar-link">
+                <i class="fa-solid fa-gauge mr-3"></i>
+                Dashboard
+            </a>
+
+            <a href="/my-files" class="sidebar-link">
+                <i class="fa-solid fa-folder-tree mr-3"></i>
+                My Files
+            </a>
+
+            <a href="/all-files" class="sidebar-link active-link">
+                <i class="fa-solid fa-file mr-3"></i>
+                All Files
+            </a>
+
+            <a href="/duplicates" class="sidebar-link">
+                <i class="fa-solid fa-copy mr-3"></i>
+                Duplicate Finder
+            </a>
+
+            <a href="/storage" class="sidebar-link">
+                <i class="fa-solid fa-hard-drive mr-3"></i>
+                Storage Analyzer
+            </a>
+
+            <a href="/history" class="sidebar-link">
+                <i class="fa-solid fa-clock-rotate-left mr-3"></i>
+                Scan History
+            </a>
+
+        </nav>
+
+        <div class="mt-12 text-xs text-slate-400">
+            Data Structures & Algorithms Project
+        </div>
+
+    </aside>
+
+
+    <!-- MAIN CONTENT -->
+    <main class="flex-1 p-5 md:p-10">
+
+        <!-- HEADER -->
+        <header class="flex flex-wrap justify-between items-center gap-4 mb-8">
+
+            <div>
+                <h2 class="text-3xl font-bold text-slate-800">
+                    All Files
+                </h2>
+
+                <p class="text-slate-500 mt-2">
+                    View, search, and organize your scanned files.
+                </p>
+            </div>
+
+            <button onclick="loadFiles()"
+                    class="bg-blue-600 hover:bg-blue-700 text-white px-5 py-3 rounded-lg">
+                <i class="fa-solid fa-rotate mr-2"></i>
+                Refresh
+            </button>
+
+        </header>
+
+
+        <!-- STATISTICS -->
+        <section class="grid grid-cols-1 sm:grid-cols-3 gap-5 mb-7">
+
+            <div class="bg-white p-6 rounded-xl shadow-sm">
+                <p class="text-sm text-slate-500">Total Files</p>
+                <h3 id="total-files" class="text-3xl font-bold mt-2">0</h3>
+            </div>
+
+            <div class="bg-white p-6 rounded-xl shadow-sm">
+                <p class="text-sm text-slate-500">Total Storage</p>
+                <h3 id="total-size" class="text-3xl font-bold mt-2">0 B</h3>
+            </div>
+
+            <div class="bg-white p-6 rounded-xl shadow-sm">
+                <p class="text-sm text-slate-500">File Types</p>
+                <h3 id="total-types" class="text-3xl font-bold mt-2">0</h3>
+            </div>
+
+        </section>
+
+
+        <!-- SEARCH AND FILTER -->
+        <section class="bg-white p-6 rounded-xl shadow-sm mb-7">
+
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+
+                <div class="md:col-span-1">
+                    <label class="block text-sm font-semibold text-slate-600 mb-2">
+                        Search Files
+                    </label>
+
+                    <div class="relative">
+                        <i class="fa-solid fa-search absolute left-3 top-4 text-slate-400"></i>
+
+                        <input
+                            type="text"
+                            id="search-input"
+                            placeholder="Search filename or path..."
+                            class="w-full border rounded-lg py-3 pl-10 pr-3 outline-none focus:ring-2 focus:ring-blue-400"
+                        >
+                    </div>
+                </div>
+
+
+                <div>
+                    <label class="block text-sm font-semibold text-slate-600 mb-2">
+                        File Type
+                    </label>
+
+                    <select id="type-filter"
+                            class="w-full border rounded-lg p-3 outline-none focus:ring-2 focus:ring-blue-400">
+
+                        <option value="all">All File Types</option>
+
+                    </select>
+                </div>
+
+
+                <div>
+                    <label class="block text-sm font-semibold text-slate-600 mb-2">
+                        Sort By
+                    </label>
+
+                    <select id="sort-filter"
+                            class="w-full border rounded-lg p-3 outline-none focus:ring-2 focus:ring-blue-400">
+
+                        <option value="name-asc">Name (A-Z)</option>
+                        <option value="name-desc">Name (Z-A)</option>
+                        <option value="size-desc">Largest First</option>
+                        <option value="size-asc">Smallest First</option>
+                        <option value="date-desc">Recently Scanned</option>
+
+                    </select>
+                </div>
+
+            </div>
+
+            <div class="flex flex-wrap justify-between items-center mt-5 gap-3">
+
+                <p id="result-count" class="text-sm text-slate-500">
+                    Showing 0 files
+                </p>
+
+                <button id="clear-filters"
+                        class="text-blue-600 hover:text-blue-800 text-sm font-semibold">
+                    <i class="fa-solid fa-filter-circle-xmark mr-1"></i>
+                    Clear Filters
+                </button>
+
+            </div>
+
+        </section>
+
+
+        <!-- FILE TABLE -->
+        <section class="bg-white rounded-xl shadow-sm overflow-hidden">
+
+            <div class="p-6 border-b">
+                <h3 class="text-xl font-bold text-slate-800">
+                    <i class="fa-solid fa-folder-open text-blue-600 mr-2"></i>
+                    File List
+                </h3>
+            </div>
+
+            <div id="loading-state" class="text-center py-12 text-slate-500">
+                <i class="fa-solid fa-spinner fa-spin text-2xl mb-3"></i>
+                <p>Loading files...</p>
+            </div>
+
+            <div id="error-state" class="hidden text-center py-12 text-red-500">
+                <i class="fa-solid fa-circle-exclamation text-2xl mb-3"></i>
+                <p id="error-message">Unable to load files.</p>
+
+                <button onclick="loadFiles()"
+                        class="mt-3 text-blue-600 underline">
+                    Try Again
+                </button>
+            </div>
+
+            <div id="empty-state" class="hidden text-center py-16 text-slate-400">
+                <i class="fa-solid fa-folder-open text-4xl mb-3"></i>
+                <p class="font-semibold">No files found.</p>
+                <p class="text-sm mt-1">
+                    Scan a folder first to display your files.
+                </p>
+            </div>
+
+            <div id="table-container" class="hidden overflow-x-auto">
+
+                <table class="w-full text-sm text-left">
+
+                    <thead class="bg-slate-50 text-slate-600 uppercase text-xs">
+                        <tr>
+                            <th class="px-5 py-4">File Name</th>
+                            <th class="px-5 py-4">Type</th>
+                            <th class="px-5 py-4">Size</th>
+                            <th class="px-5 py-4">SHA-256</th>
+                            <th class="px-5 py-4">Scanned Date</th>
+                        </tr>
+                    </thead>
+
+                    <tbody id="files-table-body" class="divide-y divide-slate-100">
+                    </tbody>
+
+                </table>
+
+            </div>
+
+        </section>
+
+
+        <!-- FOOTER -->
+        <p class="text-center text-xs text-slate-400 mt-8">
+            File Explorer and Duplicate Finder
+        </p>
+
+    </main>
+
+</div>
+
+
+<script>
+
+const API_URL = `${window.location.origin}/api`;
+
+let allFiles = [];
+
+const searchInput = document.getElementById("search-input");
+const typeFilter = document.getElementById("type-filter");
+const sortFilter = document.getElementById("sort-filter");
+const tableBody = document.getElementById("files-table-body");
+
+
+// ==========================================
+// FORMAT FILE SIZE
+// ==========================================
+
+function formatSize(bytes) {
+
+    if (!bytes || bytes <= 0) {
+        return "0 B";
+    }
+
+    const units = ["B", "KB", "MB", "GB", "TB"];
+
+    const index = Math.floor(Math.log(bytes) / Math.log(1024));
+    const safeIndex = Math.min(index, units.length - 1);
+
+    const size = bytes / Math.pow(1024, safeIndex);
+
+    return `${size.toFixed(2)} ${units[safeIndex]}`;
+}
+
+
+// ==========================================
+// FORMAT DATE
+// ==========================================
+
+function formatDate(dateValue) {
+
+    if (!dateValue) {
+        return "N/A";
+    }
+
+    const date = new Date(dateValue);
+
+    if (Number.isNaN(date.getTime())) {
+        return String(dateValue);
+    }
+
+    return date.toLocaleString();
+}
+
+
+// ==========================================
+// LOAD FILES FROM BACKEND
+// ==========================================
+
+async function loadFiles() {
+
+    document.getElementById("loading-state").classList.remove("hidden");
+    document.getElementById("error-state").classList.add("hidden");
+    document.getElementById("empty-state").classList.add("hidden");
+    document.getElementById("table-container").classList.add("hidden");
+
+    try {
+
+        const response = await fetch(`${API_URL}/files`);
+
+        if (response.status === 401) {
+            window.location.href = "/login";
+            return;
+        }
+
+        const data = await response.json();
+
+        if (!response.ok || !data.success) {
+            throw new Error(data.message || "Unable to retrieve files.");
+        }
+
+        allFiles = Array.isArray(data.files) ? data.files : [];
+
+        updateStatistics();
+        populateTypeFilter();
+        applyFilters();
+
+    } catch (error) {
+
+        document.getElementById("error-state").classList.remove("hidden");
+        document.getElementById("error-message").textContent = error.message;
+
+    } finally {
+
+        document.getElementById("loading-state").classList.add("hidden");
+
+    }
+}
+
+
+// ==========================================
+// UPDATE STATISTICS
+// ==========================================
+
+function updateStatistics() {
+
+    const totalSize = allFiles.reduce(
+        (total, file) => total + Number(file.size || 0),
+        0
+    );
+
+    const fileTypes = new Set(
+        allFiles.map(file => file.file_type || "Unknown")
+    );
+
+    document.getElementById("total-files").textContent =
+        allFiles.length;
+
+    document.getElementById("total-size").textContent =
+        formatSize(totalSize);
+
+    document.getElementById("total-types").textContent =
+        fileTypes.size;
+}
+
+
+// ==========================================
+// POPULATE FILE TYPE FILTER
+// ==========================================
+
+function populateTypeFilter() {
+
+    const currentValue = typeFilter.value || "all";
+
+    const types = [...new Set(
+        allFiles.map(file => file.file_type || "Unknown")
+    )].sort();
+
+    typeFilter.innerHTML = "";
+
+    const allOption = document.createElement("option");
+    allOption.value = "all";
+    allOption.textContent = "All File Types";
+
+    typeFilter.appendChild(allOption);
+
+    types.forEach(type => {
+
+        const option = document.createElement("option");
+
+        option.value = type;
+        option.textContent = type === "Unknown" ? "Unknown" : type;
+
+        typeFilter.appendChild(option);
+
+    });
+
+    if ([...typeFilter.options].some(option => option.value === currentValue)) {
+        typeFilter.value = currentValue;
+    }
+}
+
+
+// ==========================================
+// APPLY SEARCH, FILTER AND SORT
+// ==========================================
+
+function applyFilters() {
+
+    const searchTerm = searchInput.value.trim().toLowerCase();
+    const selectedType = typeFilter.value;
+    const selectedSort = sortFilter.value;
+
+    let filteredFiles = allFiles.filter(file => {
+
+        const name = String(file.name || "").toLowerCase();
+        const path = String(file.path || "").toLowerCase();
+
+        const matchesSearch =
+            name.includes(searchTerm) ||
+            path.includes(searchTerm);
+
+        const fileType = file.file_type || "Unknown";
+
+        const matchesType =
+            selectedType === "all" ||
+            fileType === selectedType;
+
+        return matchesSearch && matchesType;
+
+    });
+
+
+    // SORT FILES
+    filteredFiles.sort((a, b) => {
+
+        switch (selectedSort) {
+
+            case "name-desc":
+                return String(b.name || "").localeCompare(String(a.name || ""));
+
+            case "size-desc":
+                return Number(b.size || 0) - Number(a.size || 0);
+
+            case "size-asc":
+                return Number(a.size || 0) - Number(b.size || 0);
+
+            case "date-desc":
+                return new Date(b.date_scanned || 0) -
+                       new Date(a.date_scanned || 0);
+
+            case "name-asc":
+            default:
+                return String(a.name || "").localeCompare(String(b.name || ""));
+        }
+
+    });
+
+    renderFiles(filteredFiles);
+}
+
+
+// ==========================================
+// RENDER FILE TABLE
+// ==========================================
+
+function renderFiles(files) {
+
+    tableBody.innerHTML = "";
+
+    document.getElementById("result-count").textContent =
+        `Showing ${files.length} of ${allFiles.length} files`;
+
+    if (files.length === 0) {
+
+        document.getElementById("empty-state").classList.remove("hidden");
+        document.getElementById("table-container").classList.add("hidden");
+
+        return;
+    }
+
+    document.getElementById("empty-state").classList.add("hidden");
+    document.getElementById("table-container").classList.remove("hidden");
+
+
+    files.forEach(file => {
+
+        const row = document.createElement("tr");
+        row.className = "hover:bg-slate-50";
+
+
+        // FILE NAME
+        const nameCell = document.createElement("td");
+        nameCell.className = "px-5 py-4";
+
+        const nameWrapper = document.createElement("div");
+        nameWrapper.className = "flex items-start gap-3";
+
+        const icon = document.createElement("i");
+        icon.className = "fa-solid fa-file text-blue-500 mt-1";
+
+        const nameContent = document.createElement("div");
+
+        const name = document.createElement("p");
+        name.className = "font-semibold text-slate-700 file-name";
+        name.textContent = file.name || "Unnamed file";
+
+        const path = document.createElement("p");
+        path.className = "text-xs text-slate-400 mt-1 file-name";
+        path.textContent = file.path || "Unknown location";
+
+        nameContent.appendChild(name);
+        nameContent.appendChild(path);
+
+        nameWrapper.appendChild(icon);
+        nameWrapper.appendChild(nameContent);
+
+        nameCell.appendChild(nameWrapper);
+
+
+        // FILE TYPE
+        const typeCell = document.createElement("td");
+        typeCell.className = "px-5 py-4";
+
+        const typeBadge = document.createElement("span");
+        typeBadge.className = "bg-blue-50 text-blue-700 px-3 py-1 rounded-full text-xs font-semibold";
+        typeBadge.textContent = file.file_type || "Unknown";
+
+        typeCell.appendChild(typeBadge);
+
+
+        // FILE SIZE
+        const sizeCell = document.createElement("td");
+        sizeCell.className = "px-5 py-4 text-slate-600 whitespace-nowrap";
+        sizeCell.textContent = formatSize(Number(file.size || 0));
+
+
+        // FILE HASH
+        const hashCell = document.createElement("td");
+        hashCell.className = "px-5 py-4 text-slate-500 font-mono text-xs";
+
+        if (file.file_hash) {
+
+            const hashText = document.createElement("span");
+            hashText.className = "hash-text";
+            hashText.title = file.file_hash;
+            hashText.textContent = file.file_hash;
+
+            hashCell.appendChild(hashText);
+
+        } else {
+
+            hashCell.textContent = "Not calculated";
+
+        }
+
+
+        // DATE SCANNED
+        const dateCell = document.createElement("td");
+        dateCell.className = "px-5 py-4 text-slate-500 whitespace-nowrap";
+        dateCell.textContent = formatDate(file.date_scanned);
+
+
+        row.appendChild(nameCell);
+        row.appendChild(typeCell);
+        row.appendChild(sizeCell);
+        row.appendChild(hashCell);
+        row.appendChild(dateCell);
+
+        tableBody.appendChild(row);
+
+    });
+
+}
+
+
+// ==========================================
+// EVENT LISTENERS
+// ==========================================
+
+searchInput.addEventListener("input", applyFilters);
+
+typeFilter.addEventListener("change", applyFilters);
+
+sortFilter.addEventListener("change", applyFilters);
+
+document.getElementById("clear-filters").addEventListener("click", () => {
+
+    searchInput.value = "";
+    typeFilter.value = "all";
+    sortFilter.value = "name-asc";
+
+    applyFilters();
+
+});
+
+
+// ==========================================
+// INITIALIZE PAGE
+// ==========================================
+
+loadFiles();
+
+</script>
+
+</body>
+</html>

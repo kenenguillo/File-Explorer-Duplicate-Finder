@@ -1,0 +1,824 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Duplicate Finder | File Explorer</title>
+
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet"
+          href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
+
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            background: #f8fafc;
+        }
+
+        .sidebar-link {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            padding: 12px 15px;
+            border-radius: 10px;
+            color: #64748b;
+            transition: 0.2s;
+        }
+
+        .sidebar-link:hover {
+            background: #f1f5f9;
+            color: #2563eb;
+        }
+
+        .sidebar-link.active {
+            background: #eff6ff;
+            color: #2563eb;
+            font-weight: 600;
+        }
+
+        .duplicate-card {
+            border: 1px solid #e2e8f0;
+            border-radius: 14px;
+            background: white;
+            overflow: hidden;
+        }
+
+        .file-row:last-child {
+            border-bottom: none;
+        }
+
+        .hash-text {
+            word-break: break-all;
+        }
+    </style>
+</head>
+
+<body class="min-h-screen">
+
+<div class="flex min-h-screen">
+
+    <!-- SIDEBAR -->
+    <aside class="w-64 bg-white border-r border-slate-200
+                  fixed inset-y-0 left-0 z-20 hidden lg:flex flex-col">
+
+        <div class="p-6 border-b border-slate-100">
+            <div class="flex items-center gap-3">
+                <div class="w-10 h-10 rounded-xl bg-blue-600 text-white
+                            flex items-center justify-center">
+                    <i class="fas fa-folder-open text-lg"></i>
+                </div>
+
+                <div>
+                    <h1 class="font-bold text-slate-800">File Explorer</h1>
+                    <p class="text-xs text-slate-400">Duplicate Finder</p>
+                </div>
+            </div>
+        </div>
+
+        <nav class="flex-1 p-4 space-y-2">
+
+            <p class="text-xs uppercase tracking-wider text-slate-400
+                      font-semibold px-3 mb-3">
+                Main Menu
+            </p>
+
+            <a href="/" class="sidebar-link">
+                <i class="fas fa-chart-pie w-5"></i>
+                Dashboard
+            </a>
+
+            <a href="/my-files" class="sidebar-link">
+                <i class="fas fa-folder-tree w-5"></i>
+                My Files
+            </a>
+
+            <a href="/all-files" class="sidebar-link">
+                <i class="fas fa-file-lines w-5"></i>
+                All Files
+            </a>
+
+            <a href="/duplicates" class="sidebar-link active">
+                <i class="fas fa-copy w-5"></i>
+                Duplicate Finder
+            </a>
+
+            <a href="/storage" class="sidebar-link">
+                <i class="fas fa-database w-5"></i>
+                Storage Analyzer
+            </a>
+
+            <a href="/history" class="sidebar-link">
+                <i class="fas fa-clock-rotate-left w-5"></i>
+                Scan History
+            </a>
+
+        </nav>
+
+        <div class="p-4 border-t border-slate-100">
+            <button id="logout-btn"
+                    class="sidebar-link w-full text-left text-red-500">
+                <i class="fas fa-right-from-bracket w-5"></i>
+                Logout
+            </button>
+        </div>
+    </aside>
+
+
+    <!-- MAIN CONTENT -->
+    <main class="flex-1 lg:ml-64">
+
+        <!-- HEADER -->
+        <header class="bg-white border-b border-slate-200
+                       px-5 md:px-8 py-5">
+
+            <div class="flex flex-wrap justify-between items-center gap-4">
+
+                <div>
+                    <h2 class="text-xl md:text-2xl font-bold text-slate-800">
+                        Duplicate Finder
+                    </h2>
+
+                    <p class="text-sm text-slate-500 mt-1">
+                        Find files with matching content hashes.
+                    </p>
+                </div>
+
+                <button id="refresh-btn"
+                        class="bg-blue-600 hover:bg-blue-700 text-white
+                               px-4 py-2.5 rounded-lg text-sm font-semibold
+                               transition">
+                    <i class="fas fa-rotate mr-2"></i>
+                    Refresh Results
+                </button>
+
+            </div>
+        </header>
+
+
+        <!-- PAGE CONTENT -->
+        <section class="p-5 md:p-8 max-w-7xl mx-auto">
+
+            <!-- INFORMATION -->
+            <div class="bg-blue-50 border border-blue-100 rounded-xl
+                        p-4 mb-6 flex gap-3">
+
+                <div class="text-blue-600 mt-1">
+                    <i class="fas fa-circle-info text-xl"></i>
+                </div>
+
+                <div>
+                    <h3 class="font-semibold text-blue-900">
+                        How Duplicate Detection Works
+                    </h3>
+
+                    <p class="text-sm text-blue-800 mt-1">
+                        The system groups files that have matching content
+                        hashes. Files in the same group are treated as
+                        duplicates by the application.
+                    </p>
+                </div>
+
+            </div>
+
+
+            <!-- STATISTICS -->
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-7">
+
+                <div class="bg-white border border-slate-200
+                            rounded-xl p-5">
+                    <div class="flex justify-between items-center">
+                        <div>
+                            <p class="text-sm text-slate-500">
+                                Duplicate Groups
+                            </p>
+
+                            <h3 id="group-count"
+                                class="text-3xl font-bold text-slate-800 mt-2">
+                                0
+                            </h3>
+                        </div>
+
+                        <div class="w-12 h-12 rounded-xl bg-blue-50
+                                    text-blue-600 flex items-center
+                                    justify-center">
+                            <i class="fas fa-layer-group text-xl"></i>
+                        </div>
+                    </div>
+                </div>
+
+
+                <div class="bg-white border border-slate-200
+                            rounded-xl p-5">
+                    <div class="flex justify-between items-center">
+                        <div>
+                            <p class="text-sm text-slate-500">
+                                Duplicate Files
+                            </p>
+
+                            <h3 id="duplicate-file-count"
+                                class="text-3xl font-bold text-slate-800 mt-2">
+                                0
+                            </h3>
+                        </div>
+
+                        <div class="w-12 h-12 rounded-xl bg-orange-50
+                                    text-orange-600 flex items-center
+                                    justify-center">
+                            <i class="fas fa-copy text-xl"></i>
+                        </div>
+                    </div>
+                </div>
+
+
+                <div class="bg-white border border-slate-200
+                            rounded-xl p-5">
+                    <div class="flex justify-between items-center">
+                        <div>
+                            <p class="text-sm text-slate-500">
+                                Potential Storage Savings
+                            </p>
+
+                            <h3 id="potential-savings"
+                                class="text-3xl font-bold text-slate-800 mt-2">
+                                0 B
+                            </h3>
+                        </div>
+
+                        <div class="w-12 h-12 rounded-xl bg-green-50
+                                    text-green-600 flex items-center
+                                    justify-center">
+                            <i class="fas fa-hard-drive text-xl"></i>
+                        </div>
+                    </div>
+                </div>
+
+            </div>
+
+
+            <!-- SEARCH AND FILTER -->
+            <div class="bg-white border border-slate-200 rounded-xl
+                        p-4 mb-6">
+
+                <div class="flex flex-col md:flex-row gap-3">
+
+                    <div class="relative flex-1">
+                        <i class="fas fa-search absolute left-4 top-1/2
+                                  -translate-y-1/2 text-slate-400"></i>
+
+                        <input
+                            type="text"
+                            id="search-input"
+                            placeholder="Search filename, path, or hash..."
+                            class="w-full border border-slate-200 rounded-lg
+                                   py-3 pl-11 pr-4 text-sm outline-none
+                                   focus:border-blue-500">
+                    </div>
+
+                    <select id="sort-filter"
+                            class="border border-slate-200 rounded-lg
+                                   px-4 py-3 text-sm outline-none
+                                   focus:border-blue-500">
+
+                        <option value="largest">Largest savings first</option>
+                        <option value="most">Most copies first</option>
+                        <option value="name">Filename A-Z</option>
+
+                    </select>
+
+                </div>
+
+                <div class="flex justify-between items-center mt-4">
+                    <p id="result-label"
+                       class="text-sm text-slate-500">
+                        Loading duplicate results...
+                    </p>
+
+                    <button id="clear-search"
+                            class="text-sm text-blue-600 hover:underline">
+                        Clear Search
+                    </button>
+                </div>
+
+            </div>
+
+
+            <!-- STATUS MESSAGE -->
+            <div id="status-message"
+                 class="hidden rounded-lg p-4 mb-5 text-sm">
+            </div>
+
+
+            <!-- DUPLICATE GROUPS -->
+            <div id="duplicates-container" class="space-y-5">
+
+                <div class="bg-white border border-slate-200
+                            rounded-xl p-10 text-center">
+
+                    <i class="fas fa-spinner fa-spin text-3xl
+                              text-blue-500 mb-3"></i>
+
+                    <p class="text-slate-500">
+                        Loading duplicate files...
+                    </p>
+
+                </div>
+
+            </div>
+
+
+            <!-- EMPTY STATE -->
+            <div id="empty-state"
+                 class="hidden bg-white border border-slate-200
+                        rounded-xl p-12 text-center">
+
+                <div class="w-16 h-16 bg-green-50 text-green-600
+                            rounded-full flex items-center justify-center
+                            mx-auto mb-4">
+
+                    <i class="fas fa-check text-2xl"></i>
+
+                </div>
+
+                <h3 class="text-lg font-bold text-slate-800">
+                    No Duplicate Files Found
+                </h3>
+
+                <p class="text-sm text-slate-500 mt-2">
+                    No matching duplicate groups were found in your
+                    latest scan.
+                </p>
+
+            </div>
+
+        </section>
+
+    </main>
+
+</div>
+
+
+<script>
+    const API_URL = `${window.location.origin}/api`;
+
+    const container = document.getElementById("duplicates-container");
+    const emptyState = document.getElementById("empty-state");
+    const statusMessage = document.getElementById("status-message");
+
+    const groupCount = document.getElementById("group-count");
+    const duplicateFileCount =
+        document.getElementById("duplicate-file-count");
+
+    const potentialSavings =
+        document.getElementById("potential-savings");
+
+    const searchInput = document.getElementById("search-input");
+    const sortFilter = document.getElementById("sort-filter");
+    const resultLabel = document.getElementById("result-label");
+
+    let duplicateGroups = [];
+
+
+    // FORMAT FILE SIZE
+    function formatSize(bytes) {
+        const size = Number(bytes) || 0;
+
+        if (size <= 0) return "0 B";
+
+        const units = ["B", "KB", "MB", "GB", "TB"];
+        const index = Math.min(
+            Math.floor(Math.log(size) / Math.log(1024)),
+            units.length - 1
+        );
+
+        return (
+            (size / Math.pow(1024, index)).toFixed(2) +
+            " " +
+            units[index]
+        );
+    }
+
+
+    // ESCAPE HTML
+    function escapeHTML(value) {
+        return String(value ?? "").replace(/[&<>"']/g, character => {
+            const entities = {
+                "&": "&amp;",
+                "<": "&lt;",
+                ">": "&gt;",
+                '"': "&quot;",
+                "'": "&#039;"
+            };
+
+            return entities[character];
+        });
+    }
+
+
+    // SHOW STATUS MESSAGE
+    function showStatus(message, type = "error") {
+        statusMessage.className = "rounded-lg p-4 mb-5 text-sm";
+
+        if (type === "error") {
+            statusMessage.classList.add(
+                "bg-red-50", "text-red-700", "border", "border-red-200"
+            );
+        } else {
+            statusMessage.classList.add(
+                "bg-green-50", "text-green-700",
+                "border", "border-green-200"
+            );
+        }
+
+        statusMessage.textContent = message;
+        statusMessage.classList.remove("hidden");
+    }
+
+
+    function hideStatus() {
+        statusMessage.classList.add("hidden");
+        statusMessage.textContent = "";
+    }
+
+
+    // CALCULATE POTENTIAL STORAGE SAVINGS
+    function calculateSavings(groups) {
+        let totalSavings = 0;
+
+        groups.forEach(group => {
+            const files = group.files || [];
+
+            const sizes = files
+                .map(file => Number(file.size) || 0)
+                .sort((a, b) => a - b);
+
+            // Keep one copy and count the remaining copies
+            // as potential reclaimable space.
+            if (sizes.length > 1) {
+                totalSavings += sizes
+                    .slice(1)
+                    .reduce((total, size) => total + size, 0);
+            }
+        });
+
+        return totalSavings;
+    }
+
+
+    // UPDATE STATISTICS
+    function updateStatistics(groups) {
+        const totalGroups = groups.length;
+
+        const totalFiles = groups.reduce((total, group) => {
+            return total + (Number(group.count) || 0);
+        }, 0);
+
+        const savings = calculateSavings(groups);
+
+        groupCount.textContent = totalGroups.toLocaleString();
+        duplicateFileCount.textContent = totalFiles.toLocaleString();
+        potentialSavings.textContent = formatSize(savings);
+    }
+
+
+    // FETCH DUPLICATE DATA
+    async function loadDuplicates() {
+        hideStatus();
+
+        container.classList.remove("hidden");
+        emptyState.classList.add("hidden");
+
+        container.innerHTML = `
+            <div class="bg-white border border-slate-200
+                        rounded-xl p-10 text-center">
+                <i class="fas fa-spinner fa-spin text-3xl
+                          text-blue-500 mb-3"></i>
+                <p class="text-slate-500">
+                    Loading duplicate files...
+                </p>
+            </div>
+        `;
+
+        try {
+            const response = await fetch(`${API_URL}/duplicates`, {
+                method: "GET",
+                credentials: "same-origin"
+            });
+
+            if (response.status === 401) {
+                window.location.href = "/login";
+                return;
+            }
+
+            const data = await response.json();
+
+            if (!response.ok || !data.success) {
+                throw new Error(
+                    data.message || "Could not load duplicate files."
+                );
+            }
+
+            duplicateGroups = Array.isArray(data.duplicates)
+                ? data.duplicates
+                : [];
+
+            updateStatistics(duplicateGroups);
+            renderDuplicates();
+
+        } catch (error) {
+            container.innerHTML = "";
+            container.classList.remove("hidden");
+
+            showStatus(
+                error.message || "An error occurred while loading duplicates."
+            );
+
+            resultLabel.textContent = "Unable to load results.";
+        }
+    }
+
+
+    // RENDER DUPLICATE GROUPS
+    function renderDuplicates() {
+        const keyword = searchInput.value.trim().toLowerCase();
+        const sortValue = sortFilter.value;
+
+        let filteredGroups = duplicateGroups.filter(group => {
+            const files = group.files || [];
+
+            const searchableText = [
+                group.hash,
+                ...files.map(file => file.name),
+                ...files.map(file => file.path)
+            ].join(" ").toLowerCase();
+
+            return searchableText.includes(keyword);
+        });
+
+
+        // SORT GROUPS
+        filteredGroups.sort((a, b) => {
+            if (sortValue === "most") {
+                return (Number(b.count) || 0) -
+                       (Number(a.count) || 0);
+            }
+
+            if (sortValue === "name") {
+                const nameA = a.files?.[0]?.name || "";
+                const nameB = b.files?.[0]?.name || "";
+
+                return nameA.localeCompare(nameB);
+            }
+
+            return calculateSavings([b]) -
+                   calculateSavings([a]);
+        });
+
+
+        resultLabel.textContent =
+            `Showing ${filteredGroups.length} of ${duplicateGroups.length} groups`;
+
+
+        if (filteredGroups.length === 0) {
+            container.classList.add("hidden");
+            emptyState.classList.remove("hidden");
+
+            if (duplicateGroups.length > 0) {
+                emptyState.querySelector("h3").textContent =
+                    "No Matching Results";
+
+                emptyState.querySelector("p").textContent =
+                    "Try another filename, path, or hash.";
+            } else {
+                emptyState.querySelector("h3").textContent =
+                    "No Duplicate Files Found";
+
+                emptyState.querySelector("p").textContent =
+                    "No matching duplicate groups were found in your latest scan.";
+            }
+
+            return;
+        }
+
+        emptyState.classList.add("hidden");
+        container.classList.remove("hidden");
+
+        container.innerHTML = filteredGroups.map((group, index) => {
+            const files = Array.isArray(group.files) ? group.files : [];
+            const savings = calculateSavings([group]);
+
+            const fileRows = files.map(file => {
+                const name = escapeHTML(file.name || "Unnamed file");
+                const path = escapeHTML(file.path || "Path unavailable");
+                const size = formatSize(file.size);
+                const date = escapeHTML(file.date_scanned || "Not available");
+
+                return `
+                    <div class="file-row flex flex-col md:flex-row
+                                md:items-center justify-between gap-3
+                                p-4 border-b border-slate-100">
+
+                        <div class="flex items-start gap-3 min-w-0">
+
+                            <div class="w-10 h-10 flex-shrink-0
+                                        rounded-lg bg-blue-50 text-blue-600
+                                        flex items-center justify-center">
+                                <i class="fas fa-file"></i>
+                            </div>
+
+                            <div class="min-w-0">
+                                <p class="font-semibold text-sm
+                                          text-slate-800 break-words">
+                                    ${name}
+                                </p>
+
+                                <p class="text-xs text-slate-500 mt-1
+                                          break-all">
+                                    ${path}
+                                </p>
+
+                                <p class="text-xs text-slate-400 mt-1">
+                                    Scanned: ${date}
+                                </p>
+                            </div>
+
+                        </div>
+
+                        <div class="md:text-right md:min-w-24">
+                            <p class="text-sm font-semibold text-slate-700">
+                                ${size}
+                            </p>
+
+                            <p class="text-xs text-slate-400">
+                                File size
+                            </p>
+                        </div>
+
+                    </div>
+                `;
+            }).join("");
+
+
+            return `
+                <div class="duplicate-card">
+
+                    <!-- GROUP HEADER -->
+                    <div class="p-4 md:p-5 bg-slate-50
+                                border-b border-slate-200">
+
+                        <div class="flex flex-col md:flex-row
+                                    md:items-center justify-between gap-4">
+
+                            <div>
+                                <div class="flex items-center gap-2 mb-2">
+                                    <span class="bg-orange-100
+                                                 text-orange-700
+                                                 text-xs font-bold
+                                                 px-2.5 py-1 rounded-full">
+                                        GROUP ${index + 1}
+                                    </span>
+
+                                    <span class="text-xs text-slate-500">
+                                        ${files.length} matching files
+                                    </span>
+                                </div>
+
+                                <h3 class="font-bold text-slate-800">
+                                    ${escapeHTML(files[0]?.name || "Duplicate group")}
+                                </h3>
+
+                                <div class="mt-2 flex flex-wrap items-center gap-2">
+                                    <span class="text-xs text-slate-500">
+                                        Content hash:
+                                    </span>
+
+                                    <code class="hash-text text-xs
+                                                 bg-white border
+                                                 border-slate-200
+                                                 px-2 py-1 rounded">
+                                        ${escapeHTML(group.hash || "Unavailable")}
+                                    </code>
+
+                                    <button
+                                        type="button"
+                                        class="copy-hash text-xs text-blue-600
+                                               hover:underline"
+                                        data-hash="${escapeHTML(group.hash || "")}">
+                                        <i class="fas fa-copy mr-1"></i>
+                                        Copy hash
+                                    </button>
+                                </div>
+                            </div>
+
+
+                            <div class="md:text-right">
+                                <p class="text-xs text-slate-500">
+                                    Potential savings
+                                </p>
+
+                                <p class="text-lg font-bold text-green-600">
+                                    ${formatSize(savings)}
+                                </p>
+                            </div>
+
+                        </div>
+
+                    </div>
+
+
+                    <!-- FILES -->
+                    <div>
+                        ${fileRows}
+                    </div>
+
+
+                    <!-- FOOTER -->
+                    <div class="bg-white px-4 md:px-5 py-3
+                                flex flex-wrap justify-between gap-2
+                                text-xs text-slate-500">
+
+                        <span>
+                            <i class="fas fa-fingerprint mr-1"></i>
+                            Same content hash
+                        </span>
+
+                        <span>
+                            ${files.length} files in this group
+                        </span>
+
+                    </div>
+
+                </div>
+            `;
+        }).join("");
+
+
+        // COPY HASH BUTTONS
+        document.querySelectorAll(".copy-hash").forEach(button => {
+            button.addEventListener("click", async () => {
+                const hash = button.dataset.hash || "";
+
+                try {
+                    await navigator.clipboard.writeText(hash);
+
+                    button.innerHTML =
+                        '<i class="fas fa-check mr-1"></i>Copied';
+
+                    setTimeout(() => {
+                        button.innerHTML =
+                            '<i class="fas fa-copy mr-1"></i>Copy hash';
+                    }, 1500);
+
+                } catch (error) {
+                    showStatus("Could not copy the hash to clipboard.");
+                }
+            });
+        });
+    }
+
+
+    // SEARCH
+    searchInput.addEventListener("input", renderDuplicates);
+
+
+    // SORT
+    sortFilter.addEventListener("change", renderDuplicates);
+
+
+    // CLEAR SEARCH
+    document.getElementById("clear-search").addEventListener("click", () => {
+        searchInput.value = "";
+        sortFilter.value = "largest";
+        renderDuplicates();
+    });
+
+
+    // REFRESH
+    document.getElementById("refresh-btn").addEventListener(
+        "click",
+        loadDuplicates
+    );
+
+
+    // LOGOUT
+    document.getElementById("logout-btn").addEventListener(
+        "click",
+        async () => {
+            try {
+                await fetch(`${API_URL}/auth/logout`, {
+                    method: "POST",
+                    credentials: "same-origin"
+                });
+            } finally {
+                window.location.href = "/login";
+            }
+        }
+    );
+
+
+    // INITIAL LOAD
+    loadDuplicates();
+</script>
+
+</body>
+</html>

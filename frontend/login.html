@@ -5,32 +5,38 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Login | File Explorer</title>
-    <link rel="stylesheet" href="/css/auth.css">
 
-    <style>
-        
-    </style>
+    <link rel="stylesheet" href="/css/auth.css">
 </head>
+
 <body>
     <main class="auth-container">
         <section class="auth-card">
+
             <div class="brand-icon">📁</div>
 
             <h1>Welcome Back</h1>
-            <p class="subtitle">Sign in to your File Explorer account.</p>
+            <p class="subtitle">
+                Sign in to your File Explorer account.
+            </p>
 
             <form id="loginForm">
+
+                <!-- EMAIL ADDRESS -->
                 <div class="form-group">
                     <label for="email">Email Address</label>
+
                     <input
                         type="email"
                         id="email"
+                        name="username"
                         placeholder="Enter your email"
-                        autocomplete="email"
+                        autocomplete="username"
                         required
                     >
                 </div>
 
+                <!-- PASSWORD -->
                 <div class="form-group">
                     <label for="password">Password</label>
 
@@ -38,6 +44,7 @@
                         <input
                             type="password"
                             id="password"
+                            name="password"
                             placeholder="Enter your password"
                             autocomplete="current-password"
                             required
@@ -48,28 +55,40 @@
                             class="toggle-password"
                             data-target="password"
                             aria-label="Show password"
-                        >Show</button>
+                        >
+                            Show
+                        </button>
                     </div>
 
-                    <a class="forgot-password" href="/forgot-password">
+                    <!-- FORGOT PASSWORD -->
+                    <a
+                        class="forgot-password"
+                        href="/forgot-password"
+                    >
                         Forgot Password?
                     </a>
                 </div>
 
+                <!-- ERROR / SUCCESS MESSAGE -->
                 <p id="message" class="message"></p>
 
+                <!-- LOGIN BUTTON -->
                 <button type="submit" id="submitButton">
                     Sign In
                 </button>
+
             </form>
 
+            <!-- CREATE ACCOUNT -->
             <p class="auth-switch">
                 Don't have an account?
                 <a href="/signup">Create Account</a>
             </p>
+
         </section>
     </main>
 
     <script src="/js/auth.js"></script>
+
 </body>
 </html>

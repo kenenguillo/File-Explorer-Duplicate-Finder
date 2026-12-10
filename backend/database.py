@@ -5,7 +5,6 @@ import hashlib
 from datetime import datetime, timedelta, timezone
 
 
-# Database file location
 DATABASE_PATH = os.path.join(
     os.path.dirname(os.path.dirname(__file__)),
     "database",
@@ -14,7 +13,6 @@ DATABASE_PATH = os.path.join(
 
 
 def connect_db():
-    """Connect to SQLite with foreign keys enabled."""
     os.makedirs(os.path.dirname(DATABASE_PATH), exist_ok=True)
 
     connection = sqlite3.connect(DATABASE_PATH)
@@ -25,8 +23,6 @@ def connect_db():
 
 
 def initialize_database():
-    """Create or update database tables."""
-
     connection = connect_db()
     cursor = connection.cursor()
 
@@ -47,7 +43,6 @@ def initialize_database():
         cursor.execute("PRAGMA table_info(folders)")
         folder_columns = [row["name"] for row in cursor.fetchall()]
 
-        # Migrate files table if user_id is missing.
         if file_columns and "user_id" not in file_columns:
             cursor.execute("ALTER TABLE files RENAME TO files_old")
 
@@ -78,6 +73,12 @@ def initialize_database():
                 "file_hash" if "file_hash" in old_columns else "NULL"
             )
 
+            date_column = (
+                "date_scanned"
+                if "date_scanned" in old_columns
+                else "CURRENT_TIMESTAMP"
+            )
+
             cursor.execute(f"""
                 INSERT INTO files (
                     id, user_id, name, path, size,
@@ -85,7 +86,7 @@ def initialize_database():
                 )
                 SELECT
                     id, NULL, name, path, size,
-                    file_type, {hash_column}, date_scanned
+                    file_type, {hash_column}, {date_column}
                 FROM files_old
             """)
 
@@ -108,7 +109,6 @@ def initialize_database():
                 )
             """)
 
-        # Migrate folders table if user_id is missing.
         if folder_columns and "user_id" not in folder_columns:
             cursor.execute("ALTER TABLE folders RENAME TO folders_old")
 
@@ -149,7 +149,6 @@ def initialize_database():
                 )
             """)
 
-        # Password reset tokens are stored as hashes, not plain tokens.
         cursor.execute("""
             CREATE TABLE IF NOT EXISTS password_reset_tokens (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -157,6 +156,22 @@ def initialize_database():
                 token_hash TEXT NOT NULL UNIQUE,
                 expires_at TEXT NOT NULL,
                 created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                FOREIGN KEY (user_id) REFERENCES users(id)
+                    ON DELETE CASCADE
+            )
+        """)
+
+        # NEW: Store every scan separately.
+        cursor.execute("""
+            CREATE TABLE IF NOT EXISTS scan_history (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                user_id INTEGER NOT NULL,
+                scanned_path TEXT NOT NULL,
+                total_files INTEGER DEFAULT 0,
+                total_folders INTEGER DEFAULT 0,
+                total_duplicate_groups INTEGER DEFAULT 0,
+                total_tree_nodes INTEGER DEFAULT 0,
+                scanned_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
                 FOREIGN KEY (user_id) REFERENCES users(id)
                     ON DELETE CASCADE
             )
@@ -182,6 +197,11 @@ def initialize_database():
             ON password_reset_tokens(token_hash)
         """)
 
+        cursor.execute("""
+            CREATE INDEX IF NOT EXISTS idx_scan_history_user
+            ON scan_history(user_id, scanned_at)
+        """)
+
         connection.commit()
 
     except sqlite3.Error:
@@ -197,13 +217,10 @@ def initialize_database():
 # ==========================================
 
 def create_user(name, email, password_hash):
-    """Create a new user account."""
-
     connection = connect_db()
 
     try:
         cursor = connection.cursor()
-
         cursor.execute("""
             INSERT INTO users (name, email, password_hash)
             VALUES (?, ?, ?)
@@ -221,16 +238,12 @@ def create_user(name, email, password_hash):
 
 
 def get_user_by_email(email):
-    """Find a user using their email address."""
-
     connection = connect_db()
 
     try:
         cursor = connection.cursor()
-
         cursor.execute("""
-            SELECT * FROM users
-            WHERE email = ?
+            SELECT * FROM users WHERE email = ?
         """, (email.strip().lower(),))
 
         row = cursor.fetchone()
@@ -241,17 +254,13 @@ def get_user_by_email(email):
 
 
 def get_user_by_id(user_id):
-    """Find a user using their ID."""
-
     connection = connect_db()
 
     try:
         cursor = connection.cursor()
-
         cursor.execute("""
             SELECT id, name, email, created_at
-            FROM users
-            WHERE id = ?
+            FROM users WHERE id = ?
         """, (user_id,))
 
         row = cursor.fetchone()
@@ -262,17 +271,13 @@ def get_user_by_id(user_id):
 
 
 def get_user_by_id_with_password(user_id):
-    """Find a user by ID, including their password hash."""
-
     connection = connect_db()
 
     try:
         cursor = connection.cursor()
-
         cursor.execute("""
             SELECT id, name, email, password_hash, created_at
-            FROM users
-            WHERE id = ?
+            FROM users WHERE id = ?
         """, (user_id,))
 
         row = cursor.fetchone()
@@ -283,16 +288,12 @@ def get_user_by_id_with_password(user_id):
 
 
 def update_user_password(user_id, password_hash):
-    """Update a user's password and invalidate reset tokens."""
-
     connection = connect_db()
 
     try:
         cursor = connection.cursor()
-
         cursor.execute("""
-            UPDATE users
-            SET password_hash = ?
+            UPDATE users SET password_hash = ?
             WHERE id = ?
         """, (password_hash, user_id))
 
@@ -301,8 +302,7 @@ def update_user_password(user_id, password_hash):
             return False
 
         cursor.execute("""
-            DELETE FROM password_reset_tokens
-            WHERE user_id = ?
+            DELETE FROM password_reset_tokens WHERE user_id = ?
         """, (user_id,))
 
         connection.commit()
@@ -321,14 +321,10 @@ def update_user_password(user_id, password_hash):
 # ==========================================
 
 def hash_reset_token(token):
-    """Hash a reset token before storing it."""
-
     return hashlib.sha256(token.encode("utf-8")).hexdigest()
 
 
 def create_password_reset_token(user_id, token, expires_in_minutes=30):
-    """Store a hashed, expiring password reset token."""
-
     token_hash = hash_reset_token(token)
 
     expires_at = (
@@ -341,10 +337,8 @@ def create_password_reset_token(user_id, token, expires_in_minutes=30):
     try:
         cursor = connection.cursor()
 
-        # Invalidate previous reset links for this user.
         cursor.execute("""
-            DELETE FROM password_reset_tokens
-            WHERE user_id = ?
+            DELETE FROM password_reset_tokens WHERE user_id = ?
         """, (user_id,))
 
         cursor.execute("""
@@ -366,14 +360,11 @@ def create_password_reset_token(user_id, token, expires_in_minutes=30):
 
 
 def get_valid_password_reset_token(token):
-    """Return the user ID if the token exists and has not expired."""
-
     token_hash = hash_reset_token(token)
     connection = connect_db()
 
     try:
         cursor = connection.cursor()
-
         cursor.execute("""
             SELECT user_id, expires_at
             FROM password_reset_tokens
@@ -407,12 +398,11 @@ def get_valid_password_reset_token(token):
 # ==========================================
 
 def save_scan_results(scan_results, user_id=None):
-    """Replace the selected user's previous scan records."""
-
     connection = connect_db()
     cursor = connection.cursor()
 
     try:
+        # Replace the current file and folder listing.
         cursor.execute(
             "DELETE FROM files WHERE user_id IS ?",
             (user_id,)
@@ -453,6 +443,26 @@ def save_scan_results(scan_results, user_id=None):
                 file.get("hash")
             ))
 
+        # NEW: Add a permanent history record for this scan.
+        cursor.execute("""
+            INSERT INTO scan_history (
+                user_id,
+                scanned_path,
+                total_files,
+                total_folders,
+                total_duplicate_groups,
+                total_tree_nodes
+            )
+            VALUES (?, ?, ?, ?, ?, ?)
+        """, (
+            user_id,
+            str(scan_results.get("root", "Unknown")),
+            scan_results.get("total_files", 0),
+            scan_results.get("total_folders", 0),
+            scan_results.get("total_duplicate_groups", 0),
+            scan_results.get("total_tree_nodes", 0)
+        ))
+
         connection.commit()
 
     except sqlite3.Error:
@@ -463,14 +473,39 @@ def save_scan_results(scan_results, user_id=None):
         connection.close()
 
 
-def get_all_files(user_id=None):
-    """Retrieve files belonging to the selected user."""
+def get_scan_history(user_id, limit=100):
+    """Return the most recent scans belonging to one user."""
 
     connection = connect_db()
 
     try:
         cursor = connection.cursor()
+        cursor.execute("""
+            SELECT
+                id,
+                scanned_path,
+                total_files,
+                total_folders,
+                total_duplicate_groups,
+                total_tree_nodes,
+                scanned_at
+            FROM scan_history
+            WHERE user_id = ?
+            ORDER BY id DESC
+            LIMIT ?
+        """, (user_id, limit))
 
+        return [dict(row) for row in cursor.fetchall()]
+
+    finally:
+        connection.close()
+
+
+def get_all_files(user_id=None):
+    connection = connect_db()
+
+    try:
+        cursor = connection.cursor()
         cursor.execute("""
             SELECT * FROM files
             WHERE user_id IS ?
@@ -484,13 +519,10 @@ def get_all_files(user_id=None):
 
 
 def get_all_folders(user_id=None):
-    """Retrieve folders belonging to the selected user."""
-
     connection = connect_db()
 
     try:
         cursor = connection.cursor()
-
         cursor.execute("""
             SELECT * FROM folders
             WHERE user_id IS ?
@@ -504,8 +536,6 @@ def get_all_folders(user_id=None):
 
 
 def get_duplicate_files(user_id=None):
-    """Retrieve duplicate files belonging to the selected user."""
-
     connection = connect_db()
 
     try:

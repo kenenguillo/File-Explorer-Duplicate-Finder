@@ -1,0 +1,295 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Scan History | File Explorer</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet"
+          href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
+</head>
+
+<body class="bg-slate-100 text-slate-800 min-h-screen">
+
+<div class="flex min-h-screen">
+
+    <!-- SIDEBAR -->
+    <aside class="w-64 bg-slate-900 text-white p-5 hidden md:block">
+        <h1 class="text-xl font-bold mb-10">
+            <i class="fa-solid fa-folder-tree mr-2"></i>
+            File Explorer
+        </h1>
+
+        <nav class="space-y-2">
+            <a href="/" class="block p-3 rounded hover:bg-slate-700">
+                <i class="fa-solid fa-gauge mr-3"></i> Dashboard
+            </a>
+
+            <a href="/my-files" class="block p-3 rounded hover:bg-slate-700">
+                <i class="fa-solid fa-folder-open mr-3"></i> My Files
+            </a>
+
+            <a href="/all-files" class="block p-3 rounded hover:bg-slate-700">
+                <i class="fa-solid fa-file mr-3"></i> All Files
+            </a>
+
+            <a href="/duplicates" class="block p-3 rounded hover:bg-slate-700">
+                <i class="fa-solid fa-copy mr-3"></i> Duplicate Finder
+            </a>
+
+            <a href="/storage" class="block p-3 rounded hover:bg-slate-700">
+                <i class="fa-solid fa-hard-drive mr-3"></i> Storage Analyzer
+            </a>
+
+            <a href="/history"
+               class="block p-3 rounded bg-blue-600">
+                <i class="fa-solid fa-clock-rotate-left mr-3"></i> Scan History
+            </a>
+        </nav>
+    </aside>
+
+    <!-- MAIN CONTENT -->
+    <main class="flex-1 p-5 md:p-8">
+
+        <header class="flex flex-wrap justify-between items-center gap-4 mb-8">
+            <div>
+                <h2 class="text-3xl font-bold">Scan History</h2>
+                <p class="text-slate-500 mt-1">
+                    View your previous folder scans.
+                </p>
+            </div>
+
+            <button id="refresh-button"
+                    class="bg-blue-600 hover:bg-blue-700 text-white px-5 py-3 rounded-lg">
+                <i class="fa-solid fa-rotate mr-2"></i> Refresh
+            </button>
+        </header>
+
+        <!-- SUMMARY CARDS -->
+        <section class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5 mb-8">
+
+            <div class="bg-white p-5 rounded-xl shadow-sm">
+                <p class="text-slate-500 text-sm">Total Scans</p>
+                <h3 id="total-scans" class="text-3xl font-bold mt-2">0</h3>
+            </div>
+
+            <div class="bg-white p-5 rounded-xl shadow-sm">
+                <p class="text-slate-500 text-sm">Files Scanned</p>
+                <h3 id="total-files" class="text-3xl font-bold mt-2">0</h3>
+            </div>
+
+            <div class="bg-white p-5 rounded-xl shadow-sm">
+                <p class="text-slate-500 text-sm">Folders Scanned</p>
+                <h3 id="total-folders" class="text-3xl font-bold mt-2">0</h3>
+            </div>
+
+            <div class="bg-white p-5 rounded-xl shadow-sm">
+                <p class="text-slate-500 text-sm">Duplicate Groups</p>
+                <h3 id="total-duplicates" class="text-3xl font-bold mt-2">0</h3>
+            </div>
+
+        </section>
+
+        <!-- STATUS -->
+        <div id="status-message"
+             class="hidden mb-5 p-4 rounded-lg text-sm"></div>
+
+        <!-- HISTORY TABLE -->
+        <section class="bg-white rounded-xl shadow-sm overflow-hidden">
+
+            <div class="p-5 border-b">
+                <h3 class="text-lg font-semibold">Previous Scans</h3>
+                <p class="text-sm text-slate-500">
+                    Your latest 100 scan records.
+                </p>
+            </div>
+
+            <div class="overflow-x-auto">
+                <table class="w-full text-sm text-left">
+                    <thead class="bg-slate-50 text-slate-600">
+                        <tr>
+                            <th class="p-4">#</th>
+                            <th class="p-4">Scanned Directory</th>
+                            <th class="p-4">Files</th>
+                            <th class="p-4">Folders</th>
+                            <th class="p-4">Duplicate Groups</th>
+                            <th class="p-4">Date Scanned</th>
+                        </tr>
+                    </thead>
+
+                    <tbody id="history-table-body">
+                        <tr>
+                            <td colspan="6"
+                                class="p-8 text-center text-slate-500">
+                                Loading scan history...
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+
+        </section>
+
+    </main>
+</div>
+
+<script>
+const API_URL = `${window.location.origin}/api`;
+
+const tableBody = document.getElementById("history-table-body");
+const statusMessage = document.getElementById("status-message");
+
+function showStatus(message, type = "error") {
+    statusMessage.textContent = message;
+    statusMessage.className =
+        "mb-5 p-4 rounded-lg text-sm " +
+        (type === "success"
+            ? "bg-green-100 text-green-700"
+            : "bg-red-100 text-red-700");
+}
+
+function hideStatus() {
+    statusMessage.className = "hidden mb-5 p-4 rounded-lg text-sm";
+}
+
+function formatNumber(value) {
+    return Number(value || 0).toLocaleString();
+}
+
+function formatDate(value) {
+    if (!value) return "Unknown";
+
+    const date = new Date(value.replace(" ", "T") + "Z");
+
+    if (Number.isNaN(date.getTime())) {
+        return value;
+    }
+
+    return date.toLocaleString();
+}
+
+function createCell(value, className = "p-4") {
+    const cell = document.createElement("td");
+    cell.className = className;
+    cell.textContent = value;
+    return cell;
+}
+
+function updateSummary(history) {
+    const totalFiles = history.reduce(
+        (sum, item) => sum + Number(item.total_files || 0), 0
+    );
+
+    const totalFolders = history.reduce(
+        (sum, item) => sum + Number(item.total_folders || 0), 0
+    );
+
+    const totalDuplicates = history.reduce(
+        (sum, item) => sum + Number(item.total_duplicate_groups || 0), 0
+    );
+
+    document.getElementById("total-scans").textContent =
+        formatNumber(history.length);
+
+    document.getElementById("total-files").textContent =
+        formatNumber(totalFiles);
+
+    document.getElementById("total-folders").textContent =
+        formatNumber(totalFolders);
+
+    document.getElementById("total-duplicates").textContent =
+        formatNumber(totalDuplicates);
+}
+
+function displayHistory(history) {
+    tableBody.replaceChildren();
+
+    if (!history.length) {
+        const row = document.createElement("tr");
+        const cell = createCell(
+            "No scan history yet. Scan a directory to create your first record.",
+            "p-8 text-center text-slate-500"
+        );
+        cell.colSpan = 6;
+        row.appendChild(cell);
+        tableBody.appendChild(row);
+        return;
+    }
+
+    history.forEach((item, index) => {
+        const row = document.createElement("tr");
+        row.className = "border-t hover:bg-slate-50";
+
+        row.appendChild(createCell(String(index + 1)));
+
+        const pathCell = createCell(item.scanned_path || "Unknown");
+        pathCell.className =
+            "p-4 max-w-xs break-all font-medium";
+        row.appendChild(pathCell);
+
+        row.appendChild(createCell(formatNumber(item.total_files)));
+        row.appendChild(createCell(formatNumber(item.total_folders)));
+        row.appendChild(createCell(
+            formatNumber(item.total_duplicate_groups)
+        ));
+        row.appendChild(createCell(formatDate(item.scanned_at)));
+
+        tableBody.appendChild(row);
+    });
+}
+
+async function loadHistory() {
+    hideStatus();
+
+    tableBody.innerHTML = `
+        <tr>
+            <td colspan="6" class="p-8 text-center text-slate-500">
+                Loading scan history...
+            </td>
+        </tr>
+    `;
+
+    try {
+        const response = await fetch(`${API_URL}/history`);
+
+        if (response.status === 401) {
+            window.location.href = "/login";
+            return;
+        }
+
+        const data = await response.json();
+
+        if (!response.ok || !data.success) {
+            throw new Error(data.message || "Unable to load scan history.");
+        }
+
+        const history = Array.isArray(data.history) ? data.history : [];
+
+        updateSummary(history);
+        displayHistory(history);
+
+    } catch (error) {
+        tableBody.replaceChildren();
+
+        const row = document.createElement("tr");
+        const cell = createCell(
+            error.message || "An error occurred while loading history.",
+            "p-8 text-center text-red-600"
+        );
+        cell.colSpan = 6;
+        row.appendChild(cell);
+        tableBody.appendChild(row);
+
+        showStatus(error.message || "Unable to connect to the server.");
+    }
+}
+
+document.getElementById("refresh-button")
+    .addEventListener("click", loadHistory);
+
+loadHistory();
+</script>
+
+</body>
+</html>
