@@ -4,7 +4,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Duplicate Finder | File Explorer</title>
+    <title>Find Duplicates | File Explorer</title>
 
     <script src="https://cdn.tailwindcss.com"></script>
     <link rel="stylesheet"
@@ -14,6 +14,13 @@
         body {
             font-family: Arial, sans-serif;
             background: #f8fafc;
+            color: #1e293b;
+        }
+
+        /* SIDEBAR - MATCH DASHBOARD */
+        .sidebar {
+            background: #0f172a;
+            color: white;
         }
 
         .sidebar-link {
@@ -22,26 +29,39 @@
             gap: 12px;
             padding: 12px 15px;
             border-radius: 10px;
-            color: #64748b;
+            color: #cbd5e1;
             transition: 0.2s;
+            font-size: 14px;
+            text-decoration: none;
         }
 
         .sidebar-link:hover {
-            background: #f1f5f9;
-            color: #2563eb;
+            background: #1e293b;
+            color: white;
         }
 
         .sidebar-link.active {
-            background: #eff6ff;
-            color: #2563eb;
+            background: #2563eb;
+            color: white;
             font-weight: 600;
         }
 
+        .sidebar-link i {
+            width: 20px;
+            text-align: center;
+        }
+
+        /* CARDS */
         .duplicate-card {
             border: 1px solid #e2e8f0;
-            border-radius: 14px;
+            border-radius: 12px;
             background: white;
             overflow: hidden;
+            transition: 0.2s;
+        }
+
+        .duplicate-card:hover {
+            border-color: #cbd5e1;
         }
 
         .file-row:last-child {
@@ -51,6 +71,16 @@
         .hash-text {
             word-break: break-all;
         }
+
+        /* SCROLLBAR */
+        ::-webkit-scrollbar {
+            width: 7px;
+        }
+
+        ::-webkit-scrollbar-thumb {
+            background: #94a3b8;
+            border-radius: 10px;
+        }
     </style>
 </head>
 
@@ -59,248 +89,355 @@
 <div class="flex min-h-screen">
 
     <!-- SIDEBAR -->
-    <aside class="w-64 bg-white border-r border-slate-200
-                  fixed inset-y-0 left-0 z-20 hidden lg:flex flex-col">
+    <aside class="sidebar w-64 p-6 hidden md:flex flex-col shrink-0
+                  fixed inset-y-0 left-0 z-20">
 
-        <div class="p-6 border-b border-slate-100">
+        <!-- BRAND -->
+        <div class="pb-6 border-b border-slate-700">
+
             <div class="flex items-center gap-3">
-                <div class="w-10 h-10 rounded-xl bg-blue-600 text-white
-                            flex items-center justify-center">
-                    <i class="fas fa-folder-open text-lg"></i>
+
+                <div class="w-10 h-10 rounded-xl bg-blue-600
+                            text-white flex items-center justify-center
+                            shrink-0">
+
+                    <i class="fa-solid fa-folder-open text-lg"></i>
+
                 </div>
 
                 <div>
-                    <h1 class="font-bold text-slate-800">File Explorer</h1>
-                    <p class="text-xs text-slate-400">Duplicate Finder</p>
+                    <h1 class="font-bold text-white text-base">
+                        File Explorer
+                    </h1>
+
+                    <p class="text-xs text-slate-400 mt-1">
+                        Duplicates Finder
+                    </p>
                 </div>
+
             </div>
+
         </div>
 
-        <nav class="flex-1 p-4 space-y-2">
 
-            <p class="text-xs uppercase tracking-wider text-slate-400
-                      font-semibold px-3 mb-3">
+        <!-- NAVIGATION -->
+        <nav class="flex-1 pt-6 space-y-2">
+
+            <p class="text-xs uppercase tracking-wider
+                      text-slate-400 font-semibold px-3 mb-3">
                 Main Menu
             </p>
 
             <a href="/" class="sidebar-link">
-                <i class="fas fa-chart-pie w-5"></i>
+                <i class="fa-solid fa-chart-pie"></i>
                 Dashboard
             </a>
 
             <a href="/my-files" class="sidebar-link">
-                <i class="fas fa-folder-tree w-5"></i>
+                <i class="fa-solid fa-folder-tree"></i>
                 My Files
             </a>
 
             <a href="/all-files" class="sidebar-link">
-                <i class="fas fa-file-lines w-5"></i>
+                <i class="fa-solid fa-file-lines"></i>
                 All Files
             </a>
 
             <a href="/duplicates" class="sidebar-link active">
-                <i class="fas fa-copy w-5"></i>
+                <i class="fa-solid fa-copy"></i>
                 Duplicate Finder
             </a>
 
             <a href="/storage" class="sidebar-link">
-                <i class="fas fa-database w-5"></i>
-                Storage Analyzer
+                <i class="fa-solid fa-database"></i>
+                Storage Usage
             </a>
 
             <a href="/history" class="sidebar-link">
-                <i class="fas fa-clock-rotate-left w-5"></i>
+                <i class="fa-solid fa-clock-rotate-left"></i>
                 Scan History
+            </a>
+
+            <!-- PERSONAL VAULT -->
+            <a href="/vault" class="sidebar-link">
+                <i class="fa-solid fa-lock"></i>
+                Personal Vault
             </a>
 
         </nav>
 
-        <div class="p-4 border-t border-slate-100">
-            <button id="logout-btn"
-                    class="sidebar-link w-full text-left text-red-500">
-                <i class="fas fa-right-from-bracket w-5"></i>
-                Logout
-            </button>
+
+        <!-- PROJECT INFORMATION -->
+        <div class="pt-4 border-t border-slate-700">
+
+            <div class="bg-slate-800 rounded-xl p-3">
+
+                <div class="flex items-center gap-2 text-blue-400
+                            font-semibold mb-2 text-sm">
+
+                    <i class="fa-solid fa-circle-info"></i>
+                    Project Info
+
+                </div>
+
+                <p class="text-xs text-slate-300 leading-relaxed">
+                    Identify identical files using content hashing
+                    and review duplicate groups.
+                </p>
+
+            </div>
+
+            <p class="text-xs text-slate-500 mt-4 text-center">
+                Data Structures & Algorithms Project
+            </p>
+
         </div>
+
     </aside>
 
 
     <!-- MAIN CONTENT -->
-    <main class="flex-1 lg:ml-64">
+    <main class="flex-1 md:ml-64 min-w-0">
 
         <!-- HEADER -->
-        <header class="bg-white border-b border-slate-200
-                       px-5 md:px-8 py-5">
+        <header class="h-16 bg-white border-b border-slate-200
+                       flex items-center justify-between px-6">
 
-            <div class="flex flex-wrap justify-between items-center gap-4">
+            <div class="flex items-center gap-3">
+
+                <i class="fa-solid fa-copy text-blue-600 text-lg"></i>
 
                 <div>
-                    <h2 class="text-xl md:text-2xl font-bold text-slate-800">
-                        Duplicate Finder
+                    <h2 class="font-semibold text-lg text-slate-800">
+                        Find Duplicates
                     </h2>
-
-                    <p class="text-sm text-slate-500 mt-1">
-                        Find files with matching content hashes.
-                    </p>
                 </div>
 
-                <button id="refresh-btn"
-                        class="bg-blue-600 hover:bg-blue-700 text-white
-                               px-4 py-2.5 rounded-lg text-sm font-semibold
-                               transition">
-                    <i class="fas fa-rotate mr-2"></i>
-                    Refresh Results
-                </button>
-
             </div>
+
+            <button id="refresh-btn"
+                    class="bg-blue-600 hover:bg-blue-700 text-white
+                           px-4 py-2 rounded-lg text-sm font-semibold
+                           transition">
+
+                <i class="fa-solid fa-rotate mr-2"></i>
+                Refresh Results
+
+            </button>
+
         </header>
 
 
         <!-- PAGE CONTENT -->
-        <section class="p-5 md:p-8 max-w-7xl mx-auto">
+        <div class="p-5 md:p-6 max-w-7xl mx-auto">
 
             <!-- INFORMATION -->
-            <div class="bg-blue-50 border border-blue-100 rounded-xl
-                        p-4 mb-6 flex gap-3">
+            <section class="bg-blue-50 border border-blue-100
+                            rounded-xl p-5 mb-7">
 
-                <div class="text-blue-600 mt-1">
-                    <i class="fas fa-circle-info text-xl"></i>
+                <div class="flex items-start gap-3">
+
+                    <div class="text-blue-600 text-xl mt-1">
+                        <i class="fa-solid fa-circle-info"></i>
+                    </div>
+
+                    <div>
+
+                        <h3 class="font-semibold text-blue-800">
+                            How Duplicate Detection Works
+                        </h3>
+
+                        <p class="text-sm text-blue-700 mt-1 leading-relaxed">
+                            The system groups files that have matching content
+                            hashes. Files in the same group are treated as
+                            duplicates by the application.
+                        </p>
+
+                    </div>
+
                 </div>
 
-                <div>
-                    <h3 class="font-semibold text-blue-900">
-                        How Duplicate Detection Works
-                    </h3>
-
-                    <p class="text-sm text-blue-800 mt-1">
-                        The system groups files that have matching content
-                        hashes. Files in the same group are treated as
-                        duplicates by the application.
-                    </p>
-                </div>
-
-            </div>
+            </section>
 
 
             <!-- STATISTICS -->
-            <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-7">
+            <section class="mb-7">
 
-                <div class="bg-white border border-slate-200
-                            rounded-xl p-5">
-                    <div class="flex justify-between items-center">
-                        <div>
+                <div class="flex items-center justify-between mb-4">
+
+                    <h3 class="font-semibold text-lg text-slate-800">
+                        Duplicate Overview
+                    </h3>
+
+                    <span class="text-xs text-slate-400">
+                        Detection statistics
+                    </span>
+
+                </div>
+
+
+                <div class="grid grid-cols-1 sm:grid-cols-2
+                            xl:grid-cols-3 gap-4">
+
+                    <!-- DUPLICATE GROUPS -->
+                    <div class="bg-white border border-slate-200
+                                rounded-xl p-5">
+
+                        <div class="flex justify-between items-center">
+
                             <p class="text-sm text-slate-500">
                                 Duplicate Groups
                             </p>
 
-                            <h3 id="group-count"
-                                class="text-3xl font-bold text-slate-800 mt-2">
-                                0
-                            </h3>
+                            <i class="fa-solid fa-layer-group
+                                      text-blue-600 text-lg"></i>
+
                         </div>
 
-                        <div class="w-12 h-12 rounded-xl bg-blue-50
-                                    text-blue-600 flex items-center
-                                    justify-center">
-                            <i class="fas fa-layer-group text-xl"></i>
-                        </div>
+                        <h3 id="group-count"
+                            class="text-3xl font-bold mt-3 text-slate-800">
+                            0
+                        </h3>
+
+                        <p class="text-xs text-slate-400 mt-1">
+                            Groups of identical files
+                        </p>
+
                     </div>
-                </div>
 
 
-                <div class="bg-white border border-slate-200
-                            rounded-xl p-5">
-                    <div class="flex justify-between items-center">
-                        <div>
+                    <!-- DUPLICATE FILES -->
+                    <div class="bg-white border border-slate-200
+                                rounded-xl p-5">
+
+                        <div class="flex justify-between items-center">
+
                             <p class="text-sm text-slate-500">
                                 Duplicate Files
                             </p>
 
-                            <h3 id="duplicate-file-count"
-                                class="text-3xl font-bold text-slate-800 mt-2">
-                                0
-                            </h3>
+                            <i class="fa-solid fa-copy
+                                      text-orange-500 text-lg"></i>
+
                         </div>
 
-                        <div class="w-12 h-12 rounded-xl bg-orange-50
-                                    text-orange-600 flex items-center
-                                    justify-center">
-                            <i class="fas fa-copy text-xl"></i>
-                        </div>
+                        <h3 id="duplicate-file-count"
+                            class="text-3xl font-bold mt-3 text-slate-800">
+                            0
+                        </h3>
+
+                        <p class="text-xs text-slate-400 mt-1">
+                            Files found in duplicate groups
+                        </p>
+
                     </div>
-                </div>
 
 
-                <div class="bg-white border border-slate-200
-                            rounded-xl p-5">
-                    <div class="flex justify-between items-center">
-                        <div>
+                    <!-- SPACE SAVED -->
+                    <div class="bg-white border border-slate-200
+                                rounded-xl p-5">
+
+                        <div class="flex justify-between items-center">
+
                             <p class="text-sm text-slate-500">
-                                Potential Storage Savings
+                                Space Saved
                             </p>
 
-                            <h3 id="potential-savings"
-                                class="text-3xl font-bold text-slate-800 mt-2">
-                                0 B
-                            </h3>
+                            <i class="fa-solid fa-hard-drive
+                                      text-green-600 text-lg"></i>
+
                         </div>
 
-                        <div class="w-12 h-12 rounded-xl bg-green-50
-                                    text-green-600 flex items-center
-                                    justify-center">
-                            <i class="fas fa-hard-drive text-xl"></i>
-                        </div>
+                        <h3 id="potential-savings"
+                            class="text-3xl font-bold mt-3 text-green-600">
+                            0 B
+                        </h3>
+
+                        <p class="text-xs text-slate-400 mt-1">
+                            Estimated removable duplicate storage
+                        </p>
+
                     </div>
+
                 </div>
 
-            </div>
+            </section>
 
 
-            <!-- SEARCH AND FILTER -->
-            <div class="bg-white border border-slate-200 rounded-xl
-                        p-4 mb-6">
+            <!-- SEARCH AND SORT -->
+            <section class="bg-white border border-slate-200
+                            rounded-xl p-5 mb-7">
+
+                <div class="flex items-center gap-2 mb-4">
+
+                    <i class="fa-solid fa-filter text-blue-600"></i>
+
+                    <h3 class="font-semibold text-lg text-slate-800">
+                        Search and Filter
+                    </h3>
+
+                </div>
+
 
                 <div class="flex flex-col md:flex-row gap-3">
 
                     <div class="relative flex-1">
-                        <i class="fas fa-search absolute left-4 top-1/2
+
+                        <i class="fa-solid fa-magnifying-glass
+                                  absolute left-4 top-1/2
                                   -translate-y-1/2 text-slate-400"></i>
 
                         <input
                             type="text"
                             id="search-input"
                             placeholder="Search filename, path, or hash..."
-                            class="w-full border border-slate-200 rounded-lg
-                                   py-3 pl-11 pr-4 text-sm outline-none
-                                   focus:border-blue-500">
+                            class="w-full border border-slate-300 rounded-lg
+                                   py-3 pl-11 pr-4 text-sm
+                                   focus:outline-none focus:border-blue-500">
+
                     </div>
 
-                    <select id="sort-filter"
-                            class="border border-slate-200 rounded-lg
-                                   px-4 py-3 text-sm outline-none
-                                   focus:border-blue-500">
 
-                        <option value="largest">Largest savings first</option>
-                        <option value="most">Most copies first</option>
-                        <option value="name">Filename A-Z</option>
+                    <select id="sort-filter"
+                            class="border border-slate-300 rounded-lg
+                                   px-4 py-3 text-sm
+                                   focus:outline-none focus:border-blue-500">
+
+                        <option value="largest">
+                            Largest savings first
+                        </option>
+
+                        <option value="most">
+                            Most copies first
+                        </option>
+
+                        <option value="name">
+                            Filename A-Z
+                        </option>
 
                     </select>
 
                 </div>
 
-                <div class="flex justify-between items-center mt-4">
-                    <p id="result-label"
-                       class="text-sm text-slate-500">
+
+                <div class="flex flex-wrap justify-between items-center
+                            gap-3 mt-4">
+
+                    <p id="result-label" class="text-sm text-slate-500">
                         Loading duplicate results...
                     </p>
 
                     <button id="clear-search"
-                            class="text-sm text-blue-600 hover:underline">
+                            class="text-sm text-blue-600 hover:text-blue-800
+                                   hover:underline">
+
                         Clear Search
+
                     </button>
+
                 </div>
 
-            </div>
+            </section>
 
 
             <!-- STATUS MESSAGE -->
@@ -310,21 +447,33 @@
 
 
             <!-- DUPLICATE GROUPS -->
-            <div id="duplicates-container" class="space-y-5">
+            <section>
 
-                <div class="bg-white border border-slate-200
-                            rounded-xl p-10 text-center">
+                <div class="flex items-center justify-between mb-4">
 
-                    <i class="fas fa-spinner fa-spin text-3xl
-                              text-blue-500 mb-3"></i>
-
-                    <p class="text-slate-500">
-                        Loading duplicate files...
-                    </p>
+                    <h3 class="font-semibold text-lg text-slate-800">
+                        Duplicate Groups
+                    </h3>
 
                 </div>
 
-            </div>
+                <div id="duplicates-container" class="space-y-5">
+
+                    <div class="bg-white border border-slate-200
+                                rounded-xl p-10 text-center">
+
+                        <i class="fa-solid fa-spinner fa-spin
+                                  text-3xl text-blue-500 mb-3"></i>
+
+                        <p class="text-sm text-slate-500">
+                            Loading duplicate files...
+                        </p>
+
+                    </div>
+
+                </div>
+
+            </section>
 
 
             <!-- EMPTY STATE -->
@@ -336,7 +485,7 @@
                             rounded-full flex items-center justify-center
                             mx-auto mb-4">
 
-                    <i class="fas fa-check text-2xl"></i>
+                    <i class="fa-solid fa-check text-2xl"></i>
 
                 </div>
 
@@ -351,7 +500,7 @@
 
             </div>
 
-        </section>
+        </div>
 
     </main>
 
@@ -386,6 +535,7 @@
         if (size <= 0) return "0 B";
 
         const units = ["B", "KB", "MB", "GB", "TB"];
+
         const index = Math.min(
             Math.floor(Math.log(size) / Math.log(1024)),
             units.length - 1
@@ -421,12 +571,17 @@
 
         if (type === "error") {
             statusMessage.classList.add(
-                "bg-red-50", "text-red-700", "border", "border-red-200"
+                "bg-red-50",
+                "text-red-700",
+                "border",
+                "border-red-200"
             );
         } else {
             statusMessage.classList.add(
-                "bg-green-50", "text-green-700",
-                "border", "border-green-200"
+                "bg-green-50",
+                "text-green-700",
+                "border",
+                "border-green-200"
             );
         }
 
@@ -452,8 +607,6 @@
                 .map(file => Number(file.size) || 0)
                 .sort((a, b) => a - b);
 
-            // Keep one copy and count the remaining copies
-            // as potential reclaimable space.
             if (sizes.length > 1) {
                 totalSavings += sizes
                     .slice(1)
@@ -476,7 +629,10 @@
         const savings = calculateSavings(groups);
 
         groupCount.textContent = totalGroups.toLocaleString();
-        duplicateFileCount.textContent = totalFiles.toLocaleString();
+
+        duplicateFileCount.textContent =
+            totalFiles.toLocaleString();
+
         potentialSavings.textContent = formatSize(savings);
     }
 
@@ -491,11 +647,14 @@
         container.innerHTML = `
             <div class="bg-white border border-slate-200
                         rounded-xl p-10 text-center">
-                <i class="fas fa-spinner fa-spin text-3xl
-                          text-blue-500 mb-3"></i>
-                <p class="text-slate-500">
+
+                <i class="fa-solid fa-spinner fa-spin
+                          text-3xl text-blue-500 mb-3"></i>
+
+                <p class="text-sm text-slate-500">
                     Loading duplicate files...
                 </p>
+
             </div>
         `;
 
@@ -530,7 +689,8 @@
             container.classList.remove("hidden");
 
             showStatus(
-                error.message || "An error occurred while loading duplicates."
+                error.message ||
+                "An error occurred while loading duplicates."
             );
 
             resultLabel.textContent = "Unable to load results.";
@@ -611,7 +771,9 @@
                 const name = escapeHTML(file.name || "Unnamed file");
                 const path = escapeHTML(file.path || "Path unavailable");
                 const size = formatSize(file.size);
-                const date = escapeHTML(file.date_scanned || "Not available");
+                const date = escapeHTML(
+                    file.date_scanned || "Not available"
+                );
 
                 return `
                     <div class="file-row flex flex-col md:flex-row
@@ -623,10 +785,13 @@
                             <div class="w-10 h-10 flex-shrink-0
                                         rounded-lg bg-blue-50 text-blue-600
                                         flex items-center justify-center">
-                                <i class="fas fa-file"></i>
+
+                                <i class="fa-solid fa-file"></i>
+
                             </div>
 
                             <div class="min-w-0">
+
                                 <p class="font-semibold text-sm
                                           text-slate-800 break-words">
                                     ${name}
@@ -640,11 +805,13 @@
                                 <p class="text-xs text-slate-400 mt-1">
                                     Scanned: ${date}
                                 </p>
+
                             </div>
 
                         </div>
 
                         <div class="md:text-right md:min-w-24">
+
                             <p class="text-sm font-semibold text-slate-700">
                                 ${size}
                             </p>
@@ -652,6 +819,7 @@
                             <p class="text-xs text-slate-400">
                                 File size
                             </p>
+
                         </div>
 
                     </div>
@@ -663,31 +831,38 @@
                 <div class="duplicate-card">
 
                     <!-- GROUP HEADER -->
-                    <div class="p-4 md:p-5 bg-slate-50
+                    <div class="p-5 bg-slate-50
                                 border-b border-slate-200">
 
                         <div class="flex flex-col md:flex-row
                                     md:items-center justify-between gap-4">
 
-                            <div>
+                            <div class="min-w-0">
+
                                 <div class="flex items-center gap-2 mb-2">
+
                                     <span class="bg-orange-100
                                                  text-orange-700
                                                  text-xs font-bold
                                                  px-2.5 py-1 rounded-full">
+
                                         GROUP ${index + 1}
+
                                     </span>
 
                                     <span class="text-xs text-slate-500">
                                         ${files.length} matching files
                                     </span>
+
                                 </div>
 
-                                <h3 class="font-bold text-slate-800">
+                                <h3 class="font-semibold text-slate-800">
                                     ${escapeHTML(files[0]?.name || "Duplicate group")}
                                 </h3>
 
-                                <div class="mt-2 flex flex-wrap items-center gap-2">
+                                <div class="mt-2 flex flex-wrap
+                                            items-center gap-2">
+
                                     <span class="text-xs text-slate-500">
                                         Content hash:
                                     </span>
@@ -702,23 +877,30 @@
                                     <button
                                         type="button"
                                         class="copy-hash text-xs text-blue-600
+                                               hover:text-blue-800
                                                hover:underline"
                                         data-hash="${escapeHTML(group.hash || "")}">
-                                        <i class="fas fa-copy mr-1"></i>
+
+                                        <i class="fa-solid fa-copy mr-1"></i>
                                         Copy hash
+
                                     </button>
+
                                 </div>
+
                             </div>
 
 
-                            <div class="md:text-right">
+                            <div class="md:text-right shrink-0">
+
                                 <p class="text-xs text-slate-500">
-                                    Potential savings
+                                    Space Saved
                                 </p>
 
                                 <p class="text-lg font-bold text-green-600">
                                     ${formatSize(savings)}
                                 </p>
+
                             </div>
 
                         </div>
@@ -726,19 +908,19 @@
                     </div>
 
 
-                    <!-- FILES -->
+                    <!-- FILE LIST -->
                     <div>
                         ${fileRows}
                     </div>
 
 
-                    <!-- FOOTER -->
-                    <div class="bg-white px-4 md:px-5 py-3
+                    <!-- GROUP FOOTER -->
+                    <div class="bg-white px-5 py-3
                                 flex flex-wrap justify-between gap-2
                                 text-xs text-slate-500">
 
                         <span>
-                            <i class="fas fa-fingerprint mr-1"></i>
+                            <i class="fa-solid fa-fingerprint mr-1"></i>
                             Same content hash
                         </span>
 
@@ -762,15 +944,17 @@
                     await navigator.clipboard.writeText(hash);
 
                     button.innerHTML =
-                        '<i class="fas fa-check mr-1"></i>Copied';
+                        '<i class="fa-solid fa-check mr-1"></i>Copied';
 
                     setTimeout(() => {
                         button.innerHTML =
-                            '<i class="fas fa-copy mr-1"></i>Copy hash';
+                            '<i class="fa-solid fa-copy mr-1"></i>Copy hash';
                     }, 1500);
 
                 } catch (error) {
-                    showStatus("Could not copy the hash to clipboard.");
+                    showStatus(
+                        "Could not copy the hash to clipboard."
+                    );
                 }
             });
         });
@@ -801,7 +985,7 @@
 
 
     // LOGOUT
-    document.getElementById("logout-btn").addEventListener(
+    document.getElementById("logout-btn")?.addEventListener(
         "click",
         async () => {
             try {
@@ -818,6 +1002,7 @@
 
     // INITIAL LOAD
     loadDuplicates();
+
 </script>
 
 </body>

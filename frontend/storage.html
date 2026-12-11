@@ -14,26 +14,29 @@
         body {
             font-family: Arial, sans-serif;
             background: #f8fafc;
+            color: #1e293b;
         }
 
         .sidebar-link {
             display: flex;
             align-items: center;
             gap: 12px;
-            padding: 12px 15px;
-            border-radius: 10px;
-            color: #64748b;
-            transition: 0.2s;
+            padding: 10px 12px;
+            border-radius: 8px;
+            color: #cbd5e1;
+            transition: background-color 0.2s;
+            font-size: 14px;
+            text-decoration: none;
         }
 
         .sidebar-link:hover {
-            background: #f1f5f9;
-            color: #2563eb;
+            background: #1e293b;
+            color: white;
         }
 
         .sidebar-link.active {
-            background: #eff6ff;
-            color: #2563eb;
+            background: #2563eb;
+            color: white;
             font-weight: 600;
         }
 
@@ -62,24 +65,33 @@
 <div class="flex min-h-screen">
 
     <!-- SIDEBAR -->
-    <aside class="w-64 bg-white border-r border-slate-200
+    <aside class="w-64 bg-slate-900 text-white p-6
                   fixed inset-y-0 left-0 z-20 hidden lg:flex flex-col">
 
-        <div class="p-6 border-b border-slate-100">
+        <!-- BRAND -->
+        <div class="pb-6 border-b border-slate-700">
             <div class="flex items-center gap-3">
+
                 <div class="w-10 h-10 rounded-xl bg-blue-600 text-white
                             flex items-center justify-center">
                     <i class="fas fa-folder-open text-lg"></i>
                 </div>
 
                 <div>
-                    <h1 class="font-bold text-slate-800">File Explorer</h1>
-                    <p class="text-xs text-slate-400">Storage Analyzer</p>
+                    <h1 class="font-bold text-white text-base">
+                        File Explorer
+                    </h1>
+
+                    <p class="text-xs text-slate-400 mt-1">
+                        Storage Analyzer
+                    </p>
                 </div>
+
             </div>
         </div>
 
-        <nav class="flex-1 p-4 space-y-2">
+        <!-- NAVIGATION -->
+        <nav class="flex-1 pt-6 space-y-2">
 
             <p class="text-xs uppercase tracking-wider text-slate-400
                       font-semibold px-3 mb-3">
@@ -116,15 +128,25 @@
                 Scan History
             </a>
 
+            <!-- PERSONAL VAULT -->
+            <a href="/vault" class="sidebar-link">
+                <i class="fas fa-lock w-5"></i>
+                Personal Vault
+            </a>
+
         </nav>
 
-        <div class="p-4 border-t border-slate-100">
+        <!-- LOGOUT -->
+        <div class="pt-4 border-t border-slate-700">
+
             <button id="logout-btn"
-                    class="sidebar-link w-full text-left text-red-500">
+                    class="sidebar-link w-full text-left">
                 <i class="fas fa-right-from-bracket w-5"></i>
                 Logout
             </button>
+
         </div>
+
     </aside>
 
 
@@ -138,7 +160,7 @@
             <div class="flex flex-wrap justify-between items-center gap-4">
 
                 <div>
-                    <h2 class="text-xl md:text-2xl font-bold text-slate-800">
+                    <h2 class="text-lg font-bold text-slate-800">
                         Storage Analyzer
                     </h2>
 
@@ -151,8 +173,10 @@
                         class="bg-blue-600 hover:bg-blue-700 text-white
                                px-4 py-2.5 rounded-lg text-sm font-semibold
                                transition">
+
                     <i class="fas fa-rotate mr-2"></i>
                     Refresh Analysis
+
                 </button>
 
             </div>
@@ -171,7 +195,7 @@
                 </div>
 
                 <div>
-                    <h3 class="font-semibold text-blue-900">
+                    <h3 class="text-lg font-semibold text-blue-900">
                         Storage Analysis
                     </h3>
 
@@ -189,6 +213,7 @@
             <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4
                         gap-4 mb-7">
 
+                <!-- TOTAL STORAGE -->
                 <div class="bg-white border border-slate-200
                             rounded-xl p-5">
 
@@ -210,9 +235,11 @@
                             <i class="fas fa-hard-drive text-xl"></i>
                         </div>
                     </div>
+
                 </div>
 
 
+                <!-- TOTAL FILES -->
                 <div class="bg-white border border-slate-200
                             rounded-xl p-5">
 
@@ -234,9 +261,11 @@
                             <i class="fas fa-file-lines text-xl"></i>
                         </div>
                     </div>
+
                 </div>
 
 
+                <!-- FILE TYPES -->
                 <div class="bg-white border border-slate-200
                             rounded-xl p-5">
 
@@ -258,9 +287,11 @@
                             <i class="fas fa-file-circle-check text-xl"></i>
                         </div>
                     </div>
+
                 </div>
 
 
+                <!-- POTENTIAL SAVINGS -->
                 <div class="bg-white border border-slate-200
                             rounded-xl p-5">
 
@@ -282,6 +313,7 @@
                             <i class="fas fa-piggy-bank text-xl"></i>
                         </div>
                     </div>
+
                 </div>
 
             </div>
@@ -295,8 +327,9 @@
                             rounded-xl p-5">
 
                     <div class="flex justify-between items-center mb-5">
+
                         <div>
-                            <h3 class="font-bold text-slate-800">
+                            <h3 class="text-lg font-bold text-slate-800">
                                 Storage by File Type
                             </h3>
 
@@ -306,6 +339,7 @@
                         </div>
 
                         <i class="fas fa-chart-bar text-blue-500 text-xl"></i>
+
                     </div>
 
                     <div id="type-breakdown" class="space-y-5">
@@ -324,26 +358,28 @@
                             rounded-xl p-5">
 
                     <div class="mb-5">
-                        <h3 class="font-bold text-slate-800">
+
+                        <h3 class="text-lg font-bold text-slate-800">
                             Storage Overview
                         </h3>
 
                         <p class="text-xs text-slate-500 mt-1">
                             Summary of the scanned file collection.
                         </p>
+
                     </div>
 
                     <div class="space-y-5">
 
                         <div>
                             <div class="flex justify-between text-sm mb-2">
+
                                 <span class="text-slate-600">
                                     Total scanned files
                                 </span>
 
-                                <strong id="overview-files">
-                                    0
-                                </strong>
+                                <strong id="overview-files">0</strong>
+
                             </div>
 
                             <div class="bar-track">
@@ -357,13 +393,13 @@
 
                         <div>
                             <div class="flex justify-between text-sm mb-2">
+
                                 <span class="text-slate-600">
                                     Duplicate groups
                                 </span>
 
-                                <strong id="overview-groups">
-                                    0
-                                </strong>
+                                <strong id="overview-groups">0</strong>
+
                             </div>
 
                             <div class="bar-track">
@@ -378,6 +414,7 @@
                         <div class="border-t border-slate-100 pt-4">
 
                             <div class="flex justify-between mb-3">
+
                                 <span class="text-sm text-slate-500">
                                     Total scanned size
                                 </span>
@@ -386,9 +423,11 @@
                                         class="text-sm text-slate-800">
                                     0 B
                                 </strong>
+
                             </div>
 
                             <div class="flex justify-between">
+
                                 <span class="text-sm text-slate-500">
                                     Estimated duplicate savings
                                 </span>
@@ -397,6 +436,7 @@
                                         class="text-sm text-green-600">
                                     0 B
                                 </strong>
+
                             </div>
 
                         </div>
@@ -416,7 +456,7 @@
                             flex flex-wrap justify-between items-center gap-3">
 
                     <div>
-                        <h3 class="font-bold text-slate-800">
+                        <h3 class="text-lg font-bold text-slate-800">
                             Largest Files
                         </h3>
 
@@ -439,6 +479,7 @@
 
                         <thead class="bg-slate-50 text-slate-500">
                             <tr>
+
                                 <th class="px-5 py-4 font-semibold">
                                     File Name
                                 </th>
@@ -454,6 +495,7 @@
                                 <th class="px-5 py-4 font-semibold">
                                     Storage Share
                                 </th>
+
                             </tr>
                         </thead>
 
@@ -662,14 +704,11 @@
         document.getElementById("overview-savings").textContent =
             formatSize(savings);
 
-        const maxFiles = Math.max(totalFiles, 1);
-        const maxGroups = Math.max(duplicateGroups.length, 1);
-
         document.getElementById("files-progress").style.width =
-            Math.min((totalFiles / maxFiles) * 100, 100) + "%";
+            (totalFiles > 0 ? 100 : 0) + "%";
 
         document.getElementById("groups-progress").style.width =
-            Math.min((duplicateGroups.length / maxGroups) * 100, 100) + "%";
+            (duplicateGroups.length > 0 ? 100 : 0) + "%";
     }
 
 

@@ -1,138 +1,359 @@
-
 <!DOCTYPE html>
 <html lang="en">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Scan History | File Explorer</title>
+
     <script src="https://cdn.tailwindcss.com"></script>
     <link rel="stylesheet"
           href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
+
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+        }
+
+        .sidebar-link {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            padding: 12px 15px;
+            border-radius: 10px;
+            color: #cbd5e1;
+            transition: 0.2s;
+            font-size: 14px;
+            text-decoration: none;
+        }
+
+        .sidebar-link:hover {
+            background: #1e293b;
+            color: white;
+        }
+
+        .sidebar-link.active {
+            background: #2563eb;
+            color: white;
+            font-weight: 600;
+        }
+    </style>
 </head>
 
-<body class="bg-slate-100 text-slate-800 min-h-screen">
+<body class="bg-slate-50 text-slate-800 min-h-screen">
 
 <div class="flex min-h-screen">
 
     <!-- SIDEBAR -->
-    <aside class="w-64 bg-slate-900 text-white p-5 hidden md:block">
-        <h1 class="text-xl font-bold mb-10">
-            <i class="fa-solid fa-folder-tree mr-2"></i>
-            File Explorer
-        </h1>
+    <aside class="w-64 bg-slate-900 text-white p-6
+                  fixed inset-y-0 left-0 z-20 hidden lg:flex flex-col">
 
-        <nav class="space-y-2">
-            <a href="/" class="block p-3 rounded hover:bg-slate-700">
-                <i class="fa-solid fa-gauge mr-3"></i> Dashboard
+        <div class="pb-6 border-b border-slate-700">
+            <div class="flex items-center gap-3">
+
+                <div class="w-10 h-10 rounded-xl bg-blue-600 text-white
+                            flex items-center justify-center">
+                    <i class="fas fa-folder-open text-lg"></i>
+                </div>
+
+                <div>
+                    <h1 class="font-bold text-white text-base">
+                        File Explorer
+                    </h1>
+
+                    <p class="text-xs text-slate-400 mt-1">
+                        Scan History
+                    </p>
+                </div>
+
+            </div>
+        </div>
+
+        <nav class="flex-1 pt-6 space-y-2">
+
+            <p class="text-xs uppercase tracking-wider text-slate-400
+                      font-semibold px-3 mb-3">
+                Main Menu
+            </p>
+
+            <a href="/" class="sidebar-link">
+                <i class="fas fa-chart-pie w-5"></i>
+                Dashboard
             </a>
 
-            <a href="/my-files" class="block p-3 rounded hover:bg-slate-700">
-                <i class="fa-solid fa-folder-open mr-3"></i> My Files
+            <a href="/my-files" class="sidebar-link">
+                <i class="fas fa-folder-tree w-5"></i>
+                My Files
             </a>
 
-            <a href="/all-files" class="block p-3 rounded hover:bg-slate-700">
-                <i class="fa-solid fa-file mr-3"></i> All Files
+            <a href="/all-files" class="sidebar-link">
+                <i class="fas fa-file-lines w-5"></i>
+                All Files
             </a>
 
-            <a href="/duplicates" class="block p-3 rounded hover:bg-slate-700">
-                <i class="fa-solid fa-copy mr-3"></i> Duplicate Finder
+            <a href="/duplicates" class="sidebar-link">
+                <i class="fas fa-copy w-5"></i>
+                Duplicate Finder
             </a>
 
-            <a href="/storage" class="block p-3 rounded hover:bg-slate-700">
-                <i class="fa-solid fa-hard-drive mr-3"></i> Storage Analyzer
+            <a href="/storage" class="sidebar-link">
+                <i class="fas fa-database w-5"></i>
+                Storage Analyzer
             </a>
 
-            <a href="/history"
-               class="block p-3 rounded bg-blue-600">
-                <i class="fa-solid fa-clock-rotate-left mr-3"></i> Scan History
+            <a href="/history" class="sidebar-link active">
+                <i class="fas fa-clock-rotate-left w-5"></i>
+                Scan History
             </a>
+
+            <a href="/vault" class="sidebar-link">
+             <i class="fas fa-lock w-5"></i>
+                Personal Vault
+        </a>
+
         </nav>
+
+        <div class="pt-4 border-t border-slate-700">
+            <button id="logout-btn"
+                    class="sidebar-link w-full text-left">
+                <i class="fas fa-right-from-bracket w-5"></i>
+                Logout
+            </button>
+        </div>
+
     </aside>
 
-    <!-- MAIN CONTENT -->
-    <main class="flex-1 p-5 md:p-8">
 
-        <header class="flex flex-wrap justify-between items-center gap-4 mb-8">
-            <div>
-                <h2 class="text-3xl font-bold">Scan History</h2>
-                <p class="text-slate-500 mt-1">
-                    View your previous folder scans.
-                </p>
+    <!-- MAIN CONTENT -->
+    <main class="flex-1 lg:ml-64">
+
+        <!-- HEADER -->
+        <header class="bg-white border-b border-slate-200
+                       px-5 md:px-8 py-5">
+
+            <div class="flex flex-wrap justify-between items-center gap-4">
+
+                <div>
+                    <h2 class="text-lg font-bold text-slate-800">
+                        Scan History
+                    </h2>
+
+                    <p class="text-sm text-slate-500 mt-1">
+                        View your previous folder scans.
+                    </p>
+                </div>
+
+                <button id="refresh-button"
+                        class="bg-blue-600 hover:bg-blue-700 text-white
+                               px-4 py-2.5 rounded-lg text-sm font-semibold
+                               transition">
+
+                    <i class="fas fa-rotate mr-2"></i>
+                    Refresh
+
+                </button>
+
             </div>
 
-            <button id="refresh-button"
-                    class="bg-blue-600 hover:bg-blue-700 text-white px-5 py-3 rounded-lg">
-                <i class="fa-solid fa-rotate mr-2"></i> Refresh
-            </button>
         </header>
 
-        <!-- SUMMARY CARDS -->
-        <section class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5 mb-8">
 
-            <div class="bg-white p-5 rounded-xl shadow-sm">
-                <p class="text-slate-500 text-sm">Total Scans</p>
-                <h3 id="total-scans" class="text-3xl font-bold mt-2">0</h3>
+        <!-- PAGE CONTENT -->
+        <section class="p-5 md:p-8 max-w-7xl mx-auto">
+
+            <!-- SUMMARY CARDS -->
+            <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4
+                        gap-4 mb-7">
+
+                <!-- TOTAL SCANS -->
+                <div class="bg-white border border-slate-200
+                            rounded-xl p-5">
+
+                    <div class="flex justify-between items-center">
+
+                        <div>
+                            <p class="text-sm text-slate-500">
+                                Total Scans
+                            </p>
+
+                            <h3 id="total-scans"
+                                class="text-3xl font-bold text-slate-800 mt-2">
+                                0
+                            </h3>
+                        </div>
+
+                        <div class="w-12 h-12 rounded-xl bg-blue-50
+                                    text-blue-600 flex items-center
+                                    justify-center">
+                            <i class="fas fa-folder-open text-xl"></i>
+                        </div>
+
+                    </div>
+                </div>
+
+
+                <!-- FILES SCANNED -->
+                <div class="bg-white border border-slate-200
+                            rounded-xl p-5">
+
+                    <div class="flex justify-between items-center">
+
+                        <div>
+                            <p class="text-sm text-slate-500">
+                                Files Scanned
+                            </p>
+
+                            <h3 id="total-files"
+                                class="text-3xl font-bold text-slate-800 mt-2">
+                                0
+                            </h3>
+                        </div>
+
+                        <div class="w-12 h-12 rounded-xl bg-purple-50
+                                    text-purple-600 flex items-center
+                                    justify-center">
+                            <i class="fas fa-file-lines text-xl"></i>
+                        </div>
+
+                    </div>
+                </div>
+
+
+                <!-- FOLDERS SCANNED -->
+                <div class="bg-white border border-slate-200
+                            rounded-xl p-5">
+
+                    <div class="flex justify-between items-center">
+
+                        <div>
+                            <p class="text-sm text-slate-500">
+                                Folders Scanned
+                            </p>
+
+                            <h3 id="total-folders"
+                                class="text-3xl font-bold text-slate-800 mt-2">
+                                0
+                            </h3>
+                        </div>
+
+                        <div class="w-12 h-12 rounded-xl bg-orange-50
+                                    text-orange-600 flex items-center
+                                    justify-center">
+                            <i class="fas fa-folder-tree text-xl"></i>
+                        </div>
+
+                    </div>
+                </div>
+
+
+                <!-- DUPLICATE GROUPS -->
+                <div class="bg-white border border-slate-200
+                            rounded-xl p-5">
+
+                    <div class="flex justify-between items-center">
+
+                        <div>
+                            <p class="text-sm text-slate-500">
+                                Duplicate Groups
+                            </p>
+
+                            <h3 id="total-duplicates"
+                                class="text-3xl font-bold text-slate-800 mt-2">
+                                0
+                            </h3>
+                        </div>
+
+                        <div class="w-12 h-12 rounded-xl bg-green-50
+                                    text-green-600 flex items-center
+                                    justify-center">
+                            <i class="fas fa-copy text-xl"></i>
+                        </div>
+
+                    </div>
+                </div>
+
             </div>
 
-            <div class="bg-white p-5 rounded-xl shadow-sm">
-                <p class="text-slate-500 text-sm">Files Scanned</p>
-                <h3 id="total-files" class="text-3xl font-bold mt-2">0</h3>
+
+            <!-- STATUS -->
+            <div id="status-message"
+                 class="hidden mb-5 p-4 rounded-lg text-sm">
             </div>
 
-            <div class="bg-white p-5 rounded-xl shadow-sm">
-                <p class="text-slate-500 text-sm">Folders Scanned</p>
-                <h3 id="total-folders" class="text-3xl font-bold mt-2">0</h3>
-            </div>
 
-            <div class="bg-white p-5 rounded-xl shadow-sm">
-                <p class="text-slate-500 text-sm">Duplicate Groups</p>
-                <h3 id="total-duplicates" class="text-3xl font-bold mt-2">0</h3>
-            </div>
+            <!-- HISTORY TABLE -->
+            <section class="bg-white border border-slate-200
+                            rounded-xl overflow-hidden">
 
-        </section>
+                <div class="p-5 border-b border-slate-100">
 
-        <!-- STATUS -->
-        <div id="status-message"
-             class="hidden mb-5 p-4 rounded-lg text-sm"></div>
+                    <h3 class="text-lg font-bold text-slate-800">
+                        Previous Scans
+                    </h3>
 
-        <!-- HISTORY TABLE -->
-        <section class="bg-white rounded-xl shadow-sm overflow-hidden">
+                    <p class="text-xs text-slate-500 mt-1">
+                        Your latest 100 scan records.
+                    </p>
 
-            <div class="p-5 border-b">
-                <h3 class="text-lg font-semibold">Previous Scans</h3>
-                <p class="text-sm text-slate-500">
-                    Your latest 100 scan records.
-                </p>
-            </div>
+                </div>
 
-            <div class="overflow-x-auto">
-                <table class="w-full text-sm text-left">
-                    <thead class="bg-slate-50 text-slate-600">
-                        <tr>
-                            <th class="p-4">#</th>
-                            <th class="p-4">Scanned Directory</th>
-                            <th class="p-4">Files</th>
-                            <th class="p-4">Folders</th>
-                            <th class="p-4">Duplicate Groups</th>
-                            <th class="p-4">Date Scanned</th>
-                        </tr>
-                    </thead>
 
-                    <tbody id="history-table-body">
-                        <tr>
-                            <td colspan="6"
-                                class="p-8 text-center text-slate-500">
-                                Loading scan history...
-                            </td>
-                        </tr>
-                    </tbody>
-                </table>
-            </div>
+                <div class="overflow-x-auto">
+
+                    <table class="w-full text-sm text-left">
+
+                        <thead class="bg-slate-50 text-slate-500">
+
+                            <tr>
+                                <th class="px-5 py-4 font-semibold">#</th>
+
+                                <th class="px-5 py-4 font-semibold">
+                                    Scanned Directory
+                                </th>
+
+                                <th class="px-5 py-4 font-semibold">
+                                    Files
+                                </th>
+
+                                <th class="px-5 py-4 font-semibold">
+                                    Folders
+                                </th>
+
+                                <th class="px-5 py-4 font-semibold">
+                                    Duplicate Groups
+                                </th>
+
+                                <th class="px-5 py-4 font-semibold">
+                                    Date Scanned
+                                </th>
+                            </tr>
+
+                        </thead>
+
+
+                        <tbody id="history-table-body">
+
+                            <tr>
+                                <td colspan="6"
+                                    class="px-5 py-10 text-center
+                                           text-slate-400">
+                                    Loading scan history...
+                                </td>
+                            </tr>
+
+                        </tbody>
+
+                    </table>
+
+                </div>
+
+            </section>
 
         </section>
 
     </main>
+
 </div>
+
 
 <script>
 const API_URL = `${window.location.origin}/api`;
@@ -140,22 +361,27 @@ const API_URL = `${window.location.origin}/api`;
 const tableBody = document.getElementById("history-table-body");
 const statusMessage = document.getElementById("status-message");
 
+
 function showStatus(message, type = "error") {
     statusMessage.textContent = message;
+
     statusMessage.className =
-        "mb-5 p-4 rounded-lg text-sm " +
+        "mb-5 p-4 rounded-lg text-sm border " +
         (type === "success"
-            ? "bg-green-100 text-green-700"
-            : "bg-red-100 text-red-700");
+            ? "bg-green-50 text-green-700 border-green-200"
+            : "bg-red-50 text-red-700 border-red-200");
 }
+
 
 function hideStatus() {
     statusMessage.className = "hidden mb-5 p-4 rounded-lg text-sm";
 }
 
+
 function formatNumber(value) {
     return Number(value || 0).toLocaleString();
 }
+
 
 function formatDate(value) {
     if (!value) return "Unknown";
@@ -169,12 +395,14 @@ function formatDate(value) {
     return date.toLocaleString();
 }
 
-function createCell(value, className = "p-4") {
+
+function createCell(value, className = "px-5 py-4") {
     const cell = document.createElement("td");
     cell.className = className;
     cell.textContent = value;
     return cell;
 }
+
 
 function updateSummary(history) {
     const totalFiles = history.reduce(
@@ -202,56 +430,70 @@ function updateSummary(history) {
         formatNumber(totalDuplicates);
 }
 
+
 function displayHistory(history) {
     tableBody.replaceChildren();
 
     if (!history.length) {
         const row = document.createElement("tr");
+
         const cell = createCell(
             "No scan history yet. Scan a directory to create your first record.",
-            "p-8 text-center text-slate-500"
+            "px-5 py-10 text-center text-slate-400"
         );
+
         cell.colSpan = 6;
         row.appendChild(cell);
         tableBody.appendChild(row);
+
         return;
     }
 
     history.forEach((item, index) => {
         const row = document.createElement("tr");
-        row.className = "border-t hover:bg-slate-50";
+
+        row.className =
+            "border-t border-slate-100 hover:bg-slate-50 transition";
 
         row.appendChild(createCell(String(index + 1)));
 
         const pathCell = createCell(item.scanned_path || "Unknown");
+
         pathCell.className =
-            "p-4 max-w-xs break-all font-medium";
+            "px-5 py-4 max-w-xs break-all font-medium text-slate-700";
+
         row.appendChild(pathCell);
 
         row.appendChild(createCell(formatNumber(item.total_files)));
         row.appendChild(createCell(formatNumber(item.total_folders)));
+
         row.appendChild(createCell(
             formatNumber(item.total_duplicate_groups)
         ));
+
         row.appendChild(createCell(formatDate(item.scanned_at)));
 
         tableBody.appendChild(row);
     });
 }
 
+
 async function loadHistory() {
     hideStatus();
 
     tableBody.innerHTML = `
         <tr>
-            <td colspan="6" class="p-8 text-center text-slate-500">
+            <td colspan="6"
+                class="px-5 py-10 text-center text-slate-400">
                 Loading scan history...
             </td>
         </tr>
     `;
 
     try {
-        const response = await fetch(`${API_URL}/history`);
+        const response = await fetch(`${API_URL}/history`, {
+            credentials: "same-origin"
+        });
 
         if (response.status === 401) {
             window.location.href = "/login";
@@ -261,10 +503,14 @@ async function loadHistory() {
         const data = await response.json();
 
         if (!response.ok || !data.success) {
-            throw new Error(data.message || "Unable to load scan history.");
+            throw new Error(
+                data.message || "Unable to load scan history."
+            );
         }
 
-        const history = Array.isArray(data.history) ? data.history : [];
+        const history = Array.isArray(data.history)
+            ? data.history
+            : [];
 
         updateSummary(history);
         displayHistory(history);
@@ -273,22 +519,45 @@ async function loadHistory() {
         tableBody.replaceChildren();
 
         const row = document.createElement("tr");
+
         const cell = createCell(
             error.message || "An error occurred while loading history.",
-            "p-8 text-center text-red-600"
+            "px-5 py-10 text-center text-red-600"
         );
+
         cell.colSpan = 6;
         row.appendChild(cell);
         tableBody.appendChild(row);
 
-        showStatus(error.message || "Unable to connect to the server.");
+        showStatus(
+            error.message || "Unable to connect to the server."
+        );
     }
 }
 
+
+// REFRESH BUTTON
 document.getElementById("refresh-button")
     .addEventListener("click", loadHistory);
 
+
+// LOGOUT BUTTON
+document.getElementById("logout-btn")
+    .addEventListener("click", async () => {
+        try {
+            await fetch(`${API_URL}/auth/logout`, {
+                method: "POST",
+                credentials: "same-origin"
+            });
+        } finally {
+            window.location.href = "/login";
+        }
+    });
+
+
+// INITIAL LOAD
 loadHistory();
+
 </script>
 
 </body>
