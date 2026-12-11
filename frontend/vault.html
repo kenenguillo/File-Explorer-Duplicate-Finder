@@ -1,0 +1,746 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Personal Vault | File Explorer</title>
+
+    <script src="https://cdn.tailwindcss.com"></script>
+
+    <link rel="stylesheet"
+          href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
+
+    <!-- Word DOCX Preview Library -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/mammoth/1.8.0/mammoth.browser.min.js"></script>
+
+    <!-- HTML Sanitizer -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/dompurify/3.2.6/purify.min.js"></script>
+</head>
+
+<body class="bg-slate-100 min-h-screen">
+
+<div class="max-w-4xl mx-auto p-6">
+
+    <header class="flex justify-between items-center mb-8">
+        <h1 class="text-2xl font-bold text-slate-800">
+            <i class="fa-solid fa-lock text-blue-600 mr-2"></i>
+            Personal Vault
+        </h1>
+
+        <a href="/my-files" class="text-blue-600 hover:underline">
+            Back to My Files
+        </a>
+    </header>
+
+    <!-- VAULT ACCESS -->
+    <section class="bg-white rounded-xl shadow p-6 mb-6">
+
+        <h2 class="font-semibold text-lg mb-3" id="vault-heading">
+            Vault Access
+        </h2>
+
+        <p class="text-sm text-slate-500 mb-4" id="vault-description">
+            Enter your Vault PIN to access your secured files.
+        </p>
+
+        <input
+            id="pin"
+            type="password"
+            autocomplete="current-password"
+            placeholder="Enter Vault PIN"
+            class="border rounded-lg p-3 w-full mb-3"
+        >
+
+        <button
+            id="access-button"
+            type="button"
+            class="bg-blue-600 hover:bg-blue-700 text-white rounded-lg px-5 py-3 w-full">
+            Unlock Vault
+        </button>
+
+        <p id="message"
+           role="status"
+           aria-live="polite"
+           class="text-sm mt-3"></p>
+
+    </section>
+
+    <!-- VAULT CONTENT -->
+    <section id="vault-content"
+             class="hidden bg-white rounded-xl shadow p-6">
+
+        <div class="flex justify-between items-center mb-5">
+            <h2 class="font-semibold text-lg">
+                <i class="fa-solid fa-folder-open text-blue-600 mr-2"></i>
+                Secured Files
+            </h2>
+        </div>
+
+        <!-- UPLOAD -->
+        <form id="upload-form" class="mb-6">
+
+            <input
+                type="file"
+                id="file-input"
+                required
+                class="border rounded-lg p-2 w-full mb-3"
+            >
+
+            <button
+                type="submit"
+                id="upload-button"
+                class="bg-green-600 hover:bg-green-700 text-white rounded-lg px-5 py-2">
+                <i class="fa-solid fa-upload mr-2"></i>
+                Upload File
+            </button>
+
+        </form>
+
+        <!-- FILE LIST -->
+        <div id="file-list" class="space-y-3"></div>
+
+        <!-- LOCK -->
+        <button
+            id="lock-button"
+            type="button"
+            class="mt-6 bg-slate-700 hover:bg-slate-800 text-white rounded-lg px-5 py-2">
+            <i class="fa-solid fa-lock mr-2"></i>
+            Lock Vault
+        </button>
+
+    </section>
+
+</div>
+
+<script>
+const API = "/api/vault";
+
+let currentPin = "";
+
+const pinInput = document.getElementById("pin");
+const message = document.getElementById("message");
+const accessButton = document.getElementById("access-button");
+const vaultContent = document.getElementById("vault-content");
+const fileList = document.getElementById("file-list");
+const uploadButton = document.getElementById("upload-button");
+
+
+// DISPLAY MESSAGE
+function showMessage(text, error = false) {
+
+    message.textContent = text;
+
+    message.className = error
+        ? "text-sm mt-3 text-red-600"
+        : "text-sm mt-3 text-green-600";
+}
+
+
+// API REQUEST FOR JSON RESPONSES
+async function apiRequest(url, options = {}) {
+
+    const response = await fetch(url, {
+        credentials: "same-origin",
+        ...options
+    });
+
+    const contentType = response.headers.get("content-type") || "";
+
+    if (!contentType.includes("application/json")) {
+        throw new Error(
+            "Unexpected server response. Please check the backend."
+        );
+    }
+
+    const data = await response.json();
+
+    if (!response.ok || data.success === false) {
+        throw new Error(
+            data.error || data.message || "Request failed."
+        );
+    }
+
+    return data;
+}
+
+
+// GET ERROR MESSAGE FROM FILE RESPONSES
+async function getFileError(response, defaultMessage) {
+
+    try {
+        const data = await response.json();
+
+        return data.error || data.message || defaultMessage;
+
+    } catch (error) {
+        return defaultMessage;
+    }
+}
+
+
+// CHECK VAULT STATUS
+async function checkVaultStatus() {
+
+    try {
+
+        const data = await apiRequest(`${API}/status`);
+
+        if (!data.has_pin) {
+
+            document.getElementById("vault-heading").textContent =
+                "Create Your Vault PIN";
+
+            document.getElementById("vault-description").textContent =
+                "Set a PIN of at least 4 characters to protect your vault.";
+
+            accessButton.textContent = "Create PIN";
+        }
+
+    } catch (error) {
+
+        showMessage(error.message, true);
+    }
+}
+
+
+// CREATE FILE ITEM
+function createFileItem(filename) {
+
+    const item = document.createElement("div");
+
+    item.className =
+        "flex flex-col sm:flex-row sm:justify-between sm:items-center gap-3 border rounded-lg p-4";
+
+    const nameContainer = document.createElement("div");
+
+    nameContainer.className =
+        "flex items-center gap-3 min-w-0";
+
+    const icon = document.createElement("i");
+
+    icon.className =
+        "fa-solid fa-file text-blue-600 text-xl";
+
+    const name = document.createElement("span");
+
+    name.textContent = filename;
+    name.className = "font-medium text-slate-700 break-all";
+
+    nameContainer.append(icon, name);
+
+    const buttons = document.createElement("div");
+
+    buttons.className = "flex flex-wrap gap-2";
+
+
+    // OPEN BUTTON
+    const openButton = document.createElement("button");
+
+    openButton.type = "button";
+
+    openButton.innerHTML =
+        '<i class="fa-solid fa-eye mr-1"></i> Open';
+
+    openButton.className =
+        "bg-blue-600 hover:bg-blue-700 text-white px-3 py-2 rounded-lg text-sm";
+
+    openButton.addEventListener("click", () => {
+        openFile(filename);
+    });
+
+
+    // DOWNLOAD BUTTON
+    const downloadButton = document.createElement("button");
+
+    downloadButton.type = "button";
+
+    downloadButton.innerHTML =
+        '<i class="fa-solid fa-download mr-1"></i> Download';
+
+    downloadButton.className =
+        "bg-green-600 hover:bg-green-700 text-white px-3 py-2 rounded-lg text-sm";
+
+    downloadButton.addEventListener("click", () => {
+        downloadFile(filename);
+    });
+
+
+    // DELETE BUTTON
+    const deleteButton = document.createElement("button");
+
+    deleteButton.type = "button";
+
+    deleteButton.innerHTML =
+        '<i class="fa-solid fa-trash mr-1"></i> Delete';
+
+    deleteButton.className =
+        "bg-red-600 hover:bg-red-700 text-white px-3 py-2 rounded-lg text-sm";
+
+    deleteButton.addEventListener("click", async () => {
+
+        if (!confirm(`Delete ${filename} from your vault?`)) {
+            return;
+        }
+
+        deleteButton.disabled = true;
+
+        try {
+
+            await apiRequest(`${API}/delete`, {
+                method: "POST",
+                headers: {
+                    "Content-Type": "application/json"
+                },
+                body: JSON.stringify({
+                    pin: currentPin,
+                    filename: filename
+                })
+            });
+
+            await loadFiles();
+
+            showMessage("File deleted successfully.");
+
+        } catch (error) {
+
+            showMessage(error.message, true);
+            deleteButton.disabled = false;
+        }
+    });
+
+
+    buttons.append(openButton, downloadButton, deleteButton);
+
+    item.append(nameContainer, buttons);
+
+    return item;
+}
+
+
+// LOAD VAULT FILES
+async function loadFiles() {
+
+    const data = await apiRequest(`${API}/files`, {
+        method: "POST",
+        headers: {
+            "Content-Type": "application/json"
+        },
+        body: JSON.stringify({
+            pin: currentPin
+        })
+    });
+
+    fileList.innerHTML = "";
+
+    if (!data.files || data.files.length === 0) {
+
+        const emptyMessage = document.createElement("p");
+
+        emptyMessage.textContent = "Your vault is empty.";
+
+        emptyMessage.className =
+            "text-center text-slate-500 py-6";
+
+        fileList.appendChild(emptyMessage);
+
+        return;
+    }
+
+    data.files.forEach(filename => {
+        fileList.appendChild(createFileItem(filename));
+    });
+}
+
+
+// OPEN FILE
+async function openFile(filename) {
+
+    // Open tab immediately to avoid popup blocking.
+    const newTab = window.open("about:blank", "_blank");
+
+    if (!newTab) {
+
+        showMessage(
+            "Your browser blocked the new tab. Allow pop-ups and try again.",
+            true
+        );
+
+        return;
+    }
+
+    newTab.opener = null;
+
+    try {
+
+        showMessage("Opening file...");
+
+        const response = await fetch(`${API}/open`, {
+            method: "POST",
+            credentials: "same-origin",
+            headers: {
+                "Content-Type": "application/json"
+            },
+            body: JSON.stringify({
+                pin: currentPin,
+                filename: filename
+            })
+        });
+
+        if (!response.ok) {
+
+            const errorMessage = await getFileError(
+                response,
+                "Could not open file."
+            );
+
+            throw new Error(errorMessage);
+        }
+
+
+        // CHECK IF THE FILE IS DOCX
+        const isDocx = filename.toLowerCase().endsWith(".docx");
+
+
+        // =====================================
+        // WORD DOCUMENT PREVIEW
+        // =====================================
+        if (isDocx) {
+
+            if (
+                typeof mammoth === "undefined" ||
+                typeof DOMPurify === "undefined"
+            ) {
+
+                throw new Error(
+                    "Word preview libraries failed to load. Check your internet connection."
+                );
+            }
+
+            const arrayBuffer = await response.arrayBuffer();
+
+            // Convert DOCX into HTML.
+            const result = await mammoth.convertToHtml({
+                arrayBuffer: arrayBuffer
+            });
+
+            // Sanitize converted HTML.
+            const safeHtml = DOMPurify.sanitize(result.value);
+
+            // Display document in the new tab.
+            newTab.document.open();
+
+            newTab.document.write(`
+                <!DOCTYPE html>
+                <html lang="en">
+
+                <head>
+                    <meta charset="UTF-8">
+
+                    <meta name="viewport"
+                          content="width=device-width, initial-scale=1.0">
+
+                    <title>${escapeHtml(filename)}</title>
+
+                    <style>
+
+                        body {
+                            font-family: Arial, sans-serif;
+                            background: #f1f5f9;
+                            margin: 0;
+                            padding: 30px;
+                            color: #1e293b;
+                        }
+
+                        .document {
+                            background: white;
+                            max-width: 850px;
+                            min-height: 900px;
+                            margin: auto;
+                            padding: 60px;
+                            box-shadow: 0 2px 12px rgba(0,0,0,0.1);
+                            line-height: 1.7;
+                            overflow-wrap: anywhere;
+                        }
+
+                        h1, h2, h3 {
+                            color: #1e293b;
+                        }
+
+                        img {
+                            max-width: 100%;
+                            height: auto;
+                        }
+
+                        table {
+                            border-collapse: collapse;
+                            max-width: 100%;
+                        }
+
+                        td, th {
+                            border: 1px solid #cbd5e1;
+                            padding: 8px;
+                        }
+
+                        @media (max-width: 600px) {
+
+                            body {
+                                padding: 10px;
+                            }
+
+                            .document {
+                                padding: 20px;
+                            }
+                        }
+
+                    </style>
+                </head>
+
+                <body>
+
+                    <main class="document">
+                        ${safeHtml}
+                    </main>
+
+                </body>
+                </html>
+            `);
+
+            newTab.document.close();
+
+            showMessage("Word document preview opened successfully.");
+
+            return;
+        }
+
+
+        // =====================================
+        // OTHER FILE TYPES
+        // =====================================
+        const blob = await response.blob();
+
+        const objectUrl = URL.createObjectURL(blob);
+
+        newTab.location.href = objectUrl;
+
+        showMessage("File opened in a new tab.");
+
+        setTimeout(() => {
+            URL.revokeObjectURL(objectUrl);
+        }, 60000);
+
+    } catch (error) {
+
+        newTab.close();
+
+        showMessage(error.message, true);
+    }
+}
+
+
+// ESCAPE HTML FOR DOCUMENT TITLE
+function escapeHtml(text) {
+
+    return String(text).replace(/[&<>"']/g, character => {
+
+        const entities = {
+            "&": "&amp;",
+            "<": "&lt;",
+            ">": "&gt;",
+            '"': "&quot;",
+            "'": "&#39;"
+        };
+
+        return entities[character];
+    });
+}
+
+
+// DOWNLOAD FILE
+async function downloadFile(filename) {
+
+    try {
+
+        showMessage("Preparing download...");
+
+        const response = await fetch(`${API}/download`, {
+            method: "POST",
+            credentials: "same-origin",
+            headers: {
+                "Content-Type": "application/json"
+            },
+            body: JSON.stringify({
+                pin: currentPin,
+                filename: filename
+            })
+        });
+
+        if (!response.ok) {
+
+            const errorMessage = await getFileError(
+                response,
+                "Could not download file."
+            );
+
+            throw new Error(errorMessage);
+        }
+
+        const blob = await response.blob();
+
+        const objectUrl = URL.createObjectURL(blob);
+
+        const link = document.createElement("a");
+
+        link.href = objectUrl;
+        link.download = filename;
+
+        document.body.appendChild(link);
+
+        link.click();
+
+        link.remove();
+
+        setTimeout(() => {
+            URL.revokeObjectURL(objectUrl);
+        }, 60000);
+
+        showMessage("Download started successfully.");
+
+    } catch (error) {
+
+        showMessage(error.message, true);
+    }
+}
+
+
+// CREATE PIN OR UNLOCK VAULT
+accessButton.addEventListener("click", async () => {
+
+    const pin = pinInput.value.trim();
+
+    if (!pin) {
+
+        showMessage("Please enter a PIN.", true);
+
+        return;
+    }
+
+    accessButton.disabled = true;
+
+    try {
+
+        const status = await apiRequest(`${API}/status`);
+
+        if (!status.has_pin) {
+
+            await apiRequest(`${API}/set-pin`, {
+                method: "POST",
+                headers: {
+                    "Content-Type": "application/json"
+                },
+                body: JSON.stringify({
+                    pin: pin
+                })
+            });
+
+            showMessage("PIN created successfully.");
+        }
+
+        currentPin = pin;
+
+        await loadFiles();
+
+        vaultContent.classList.remove("hidden");
+
+        pinInput.value = "";
+        pinInput.disabled = true;
+
+        accessButton.classList.add("hidden");
+
+        document.getElementById("vault-heading").textContent =
+            "Your Secured Files";
+
+    } catch (error) {
+
+        currentPin = "";
+
+        showMessage(error.message, true);
+
+        accessButton.disabled = false;
+    }
+});
+
+
+// UPLOAD FILE
+document.getElementById("upload-form").addEventListener(
+    "submit",
+    async event => {
+
+        event.preventDefault();
+
+        const file = document.getElementById("file-input").files[0];
+
+        if (!file) {
+
+            showMessage("Please select a file.", true);
+
+            return;
+        }
+
+        const formData = new FormData();
+
+        formData.append("file", file);
+        formData.append("pin", currentPin);
+
+        uploadButton.disabled = true;
+
+        try {
+
+            await apiRequest(`${API}/upload`, {
+                method: "POST",
+                body: formData
+            });
+
+            document.getElementById("file-input").value = "";
+
+            await loadFiles();
+
+            showMessage("File uploaded successfully.");
+
+        } catch (error) {
+
+            showMessage(error.message, true);
+
+        } finally {
+
+            uploadButton.disabled = false;
+        }
+    }
+);
+
+
+// LOCK VAULT
+document.getElementById("lock-button").addEventListener("click", () => {
+
+    currentPin = "";
+
+    vaultContent.classList.add("hidden");
+
+    pinInput.disabled = false;
+
+    accessButton.disabled = false;
+    accessButton.classList.remove("hidden");
+
+    pinInput.value = "";
+
+    showMessage("Vault locked.");
+});
+
+
+// INITIALIZE
+checkVaultStatus();
+
+</script>
+
+</body>
+</html>

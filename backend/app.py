@@ -4,6 +4,7 @@ import re
 import sqlite3
 import secrets
 import smtplib
+import mimetypes
 
 from datetime import timedelta
 from email.message import EmailMessage
@@ -15,6 +16,7 @@ from flask import (
     request,
     jsonify,
     send_from_directory,
+    send_file,
     session
 )
 
@@ -79,13 +81,10 @@ app.config["SESSION_COOKIE_SECURE"] = (
     os.environ.get("COOKIE_SECURE", "").lower() == "true"
 )
 
-# Store each user's latest tree separately.
 latest_trees = {}
 
-# Personal Vault instance.
 vault = PersonalVault(vault_dir="secure_vault")
 
-# Initialize database.
 initialize_database()
 
 
@@ -183,8 +182,6 @@ def send_password_reset_email(email, reset_link):
 # ==========================================
 
 def is_skipped_path(path: Path) -> bool:
-    """Return True if any path segment is hidden or in SKIP_NAMES."""
-
     for part in path.parts:
         low = part.lower()
 
@@ -198,11 +195,6 @@ def is_skipped_path(path: Path) -> bool:
 
 
 def resolve_target_path(raw_path: str) -> str:
-    """
-    Resolve a full path, short folder name, or file path
-    into an existing directory on the server.
-    """
-
     home = Path.home()
     cleaned = (raw_path or "").strip().strip('"').strip("'")
 
@@ -301,8 +293,6 @@ def reset_password_page():
 # ==========================================
 
 def serve_protected_page(filename):
-    """Show the login page if the user is not authenticated."""
-
     if not get_current_user():
         return send_from_directory(FRONTEND_FOLDER, "login.html")
 
@@ -332,6 +322,11 @@ def storage_page():
 @app.route("/history")
 def history_page():
     return serve_protected_page("history.html")
+
+
+@app.route("/vault")
+def vault_page():
+    return serve_protected_page("vault.html")
 
 
 # ==========================================
@@ -721,8 +716,6 @@ def tree():
 @app.route("/api/history", methods=["GET"])
 @login_required
 def scan_history():
-    """Return the logged-in user's latest scan records."""
-
     user_id = session["user_id"]
 
     try:
@@ -979,6 +972,135 @@ def vault_upload():
         return jsonify({
             "success": False,
             "error": "Could not upload the secured file."
+        }), 500
+
+
+# ==========================================
+# OPEN VAULT FILE API
+# ==========================================
+
+@app.route("/api/vault/open", methods=["POST"])
+@login_required
+def vault_open():
+    data = request.get_json(silent=True) or {}
+
+    pin = data.get("pin")
+    filename = data.get("filename")
+
+    if not isinstance(pin, str) or not pin:
+        return jsonify({
+            "success": False,
+            "error": "Vault PIN is required."
+        }), 400
+
+    if not isinstance(filename, str) or not filename.strip():
+        return jsonify({
+            "success": False,
+            "error": "Please select a file to open."
+        }), 400
+
+    try:
+        file_path = vault.get_file_path(filename, pin)
+
+        mime_type, _ = mimetypes.guess_type(file_path)
+
+        response = send_file(
+            file_path,
+            mimetype=mime_type or "application/octet-stream",
+            as_attachment=False,
+            conditional=True
+        )
+
+        response.headers["Content-Disposition"] = "inline"
+        response.headers["X-Content-Type-Options"] = "nosniff"
+
+        return response
+
+    except PermissionError as error:
+        return jsonify({
+            "success": False,
+            "error": str(error)
+        }), 403
+
+    except FileNotFoundError as error:
+        return jsonify({
+            "success": False,
+            "error": str(error)
+        }), 404
+
+    except ValueError as error:
+        return jsonify({
+            "success": False,
+            "error": str(error)
+        }), 400
+
+    except Exception:
+        app.logger.exception("Vault file opening error")
+
+        return jsonify({
+            "success": False,
+            "error": "Could not open the selected file."
+        }), 500
+
+
+# ==========================================
+# DOWNLOAD VAULT FILE API
+# ==========================================
+
+@app.route("/api/vault/download", methods=["POST"])
+@login_required
+def vault_download():
+    data = request.get_json(silent=True) or {}
+
+    pin = data.get("pin")
+    filename = data.get("filename")
+
+    if not isinstance(pin, str) or not pin:
+        return jsonify({
+            "success": False,
+            "error": "Vault PIN is required."
+        }), 400
+
+    if not isinstance(filename, str) or not filename.strip():
+        return jsonify({
+            "success": False,
+            "error": "Please select a file to download."
+        }), 400
+
+    try:
+        file_path = vault.get_file_path(filename, pin)
+
+        return send_file(
+            file_path,
+            as_attachment=True,
+            download_name=os.path.basename(file_path),
+            conditional=True
+        )
+
+    except PermissionError as error:
+        return jsonify({
+            "success": False,
+            "error": str(error)
+        }), 403
+
+    except FileNotFoundError as error:
+        return jsonify({
+            "success": False,
+            "error": str(error)
+        }), 404
+
+    except ValueError as error:
+        return jsonify({
+            "success": False,
+            "error": str(error)
+        }), 400
+
+    except Exception:
+        app.logger.exception("Vault download error")
+
+        return jsonify({
+            "success": False,
+            "error": "Could not download the selected file."
         }), 500
 
 
